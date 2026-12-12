@@ -230,7 +230,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <div className="text-2xl shrink-0">🍪</div>
                 <div className="flex-1 text-center sm:text-left">
                   <p className="text-sm font-semibold">Использование cookies</p>
-                  <p className="text-xs text-muted-foreground mt-1">С вашего согласия сохраняем анонимный идентификатор браузера для учёта гостей сайта; IP-адрес в этих записях не сохраняется.</p>
+                  <p className="text-xs text-muted-foreground mt-1">Мы используем cookies. Подробности — в <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">политике конфиденциальности</Link>.</p>
                 </div>
                 <button
                   onClick={acceptCookieConsent}
@@ -258,7 +258,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <div className="text-2xl shrink-0">🍪</div>
                 <div className="flex-1 text-center sm:text-left">
                   <p className="text-sm font-semibold">Использование cookies</p>
-                  <p className="text-xs text-muted-foreground mt-1">С вашего согласия сохраняем анонимный идентификатор браузера для учёта гостей сайта; IP-адрес в этих записях не сохраняется.</p>
+                  <p className="text-xs text-muted-foreground mt-1">Мы используем cookies. Подробности — в <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">политике конфиденциальности</Link>.</p>
                 </div>
                 <button
                   onClick={acceptCookieConsent}
@@ -473,7 +473,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-5 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
+          <p className="mt-10 border-t border-white/10 pt-5 text-xs leading-relaxed text-zinc-500">
+            В материалах сайта могут упоминаться лица и организации, включённые в реестр иностранных агентов Минюста России, а также организации, деятельность которых признана нежелательной на территории Российской Федерации. Также могут упоминаться продукты Meta Platforms Inc. — компании, признанной экстремистской организацией, деятельность которой запрещена на территории Российской Федерации.
+          </p>
+          <div className="mt-5 flex flex-col gap-3 border-t border-white/10 pt-5 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
             <p>© FTC MEDIA 2025–{new Date().getFullYear()}. Все права защищены.</p>
             <Link href="/privacy" className="w-fit transition-colors hover:text-zinc-300">Правовая информация</Link>
           </div>
@@ -488,7 +491,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <div className="text-2xl shrink-0">🍪</div>
               <div className="flex-1 text-center sm:text-left">
                 <p className="text-sm font-semibold">Использование cookies</p>
-                <p className="text-xs text-muted-foreground mt-1">С вашего согласия сохраняем анонимный идентификатор браузера для учёта гостей сайта; IP-адрес в этих записях не сохраняется.</p>
+                <p className="text-xs text-muted-foreground mt-1">Мы используем cookies. Подробности — в <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">политике конфиденциальности</Link>.</p>
               </div>
               <button
                 onClick={acceptCookieConsent}
