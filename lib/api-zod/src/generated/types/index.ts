@@ -6,8 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export * from "./adminAuthResult";
-export * from "./adminLoginInput";
+export * from "./adminPanelLoginInput";
 export * from "./article";
 export * from "./articleInput";
 export * from "./articlesPage";
@@ -26,6 +25,7 @@ export * from "./healthStatus";
 export * from "./livestream";
 export * from "./livestreamInput";
 export * from "./livestreamStreamType";
+export * from "./loginToAdminPanel200";
 export * from "./maintenanceStartInput";
 export * from "./maintenanceStatus";
 export * from "./messageResponse";

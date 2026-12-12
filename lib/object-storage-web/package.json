@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./use-upload": "./src/use-upload.ts"
+    "./use-upload": "./src/use-upload.ts",
+    "./limits": "./src/limits.ts",
+    "./auth": "./src/auth.ts"
   },
   "dependencies": {
     "@uppy/aws-s3": "^5.0.0",

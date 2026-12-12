@@ -4,9 +4,8 @@ export default function About() {
       <h1 className="text-3xl md:text-4xl font-black uppercase tracking-tight mb-6 text-[#8953F2]">О нас</h1>
       <div className="prose prose-lg dark:prose-invert max-w-none space-y-5 text-foreground/80">
         <p>
-          <strong>FTCTV</strong> — информационно-развлекательный интернет-канал, входящий в состав
-          медиахолдинга <strong>«FTC.MEDIA»</strong>. Проект стартовал в марте 2025 года как
-          развлекательный и начинался с небольших эфиров и экспериментов с форматом.
+          <strong>FTCTV</strong> — информационно-развлекательный интернет-канал. Он стартовал
+          в марте 2025 года как развлекательный проект и начинался с небольших эфиров и экспериментов с форматом.
         </p>
         <p>
           Новый этап наступил после начала сотрудничества с телекорпорацией <strong>LOONY</strong>.

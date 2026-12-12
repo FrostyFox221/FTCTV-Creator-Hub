@@ -5,6 +5,11 @@
  * FTCTV.Online API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface AdminPanelLoginInput {
+  /** @minLength 1 */
+  password: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -133,7 +138,6 @@ export interface SiteSettingsInput {
 }
 
 export interface TelegramSyncInput {
-  adminToken: string;
   limit?: number;
 }
 
@@ -150,15 +154,6 @@ export interface TelegramStatus {
   totalPosts: number;
   telegramChannel?: string;
   autoSyncEnabled?: boolean;
-}
-
-export interface AdminLoginInput {
-  password: string;
-}
-
-export interface AdminAuthResult {
-  success: boolean;
-  token: string;
 }
 
 export interface MaintenanceStartInput {
@@ -357,6 +352,11 @@ export interface UploadUrlResponse {
   uploadURL: string;
   objectPath: string;
 }
+
+export type LoginToAdminPanel200 = {
+  success: boolean;
+  token: string;
+};
 
 export type GetPostsParams = {
   page?: number;

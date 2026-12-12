@@ -18,6 +18,16 @@ const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 let _baseUrl: string | null = null;
 let _authTokenGetter: AuthTokenGetter | null = null;
 
+function getStoredUserToken(): string | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const session = JSON.parse(localStorage.getItem("ftctv_user_session") || "null");
+    return typeof session?.token === "string" ? session.token : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Set a base URL that is prepended to every relative request URL
  * (i.e. paths that start with `/`).
@@ -358,12 +368,10 @@ export async function customFetch<T = unknown>(
     }
   }
 
-  // Attach admin token from localStorage (browser only)
-  if (typeof localStorage !== "undefined" && !headers.has("x-admin-token")) {
-    const adminToken = localStorage.getItem("ftctv_admin_token");
-    if (adminToken) {
-      headers.set("x-admin-token", adminToken);
-    }
+  // Attach the signed account session for authenticated endpoints (browser only).
+  if (!headers.has("authorization")) {
+    const token = getStoredUserToken();
+    if (token) headers.set("authorization", `Bearer ${token}`);
   }
 
   const requestInfo = { method, url: resolveUrl(input) };

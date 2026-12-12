@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface AdminAuthResult {
+export type LoginToAdminPanel200 = {
   success: boolean;
   token: string;
-}
+};

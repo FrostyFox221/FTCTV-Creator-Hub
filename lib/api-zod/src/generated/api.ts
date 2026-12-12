@@ -8,6 +8,19 @@
 import * as zod from "zod";
 
 /**
+ * @summary Authenticate with the shared admin-panel password
+ */
+
+export const LoginToAdminPanelBody = zod.object({
+  password: zod.string().min(1),
+});
+
+export const LoginToAdminPanelResponse = zod.object({
+  success: zod.boolean(),
+  token: zod.string(),
+});
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -124,7 +137,6 @@ export const DeletePostResponse = zod.object({
 export const syncTelegramBodyLimitDefault = 50;
 
 export const SyncTelegramBody = zod.object({
-  adminToken: zod.string(),
   limit: zod.number().default(syncTelegramBodyLimitDefault),
 });
 
@@ -143,18 +155,6 @@ export const GetTelegramStatusResponse = zod.object({
   totalPosts: zod.number(),
   telegramChannel: zod.string().optional(),
   autoSyncEnabled: zod.boolean().optional(),
-});
-
-/**
- * @summary Admin login
- */
-export const AdminLoginBody = zod.object({
-  password: zod.string(),
-});
-
-export const AdminLoginResponse = zod.object({
-  success: zod.boolean(),
-  token: zod.string(),
 });
 
 /**

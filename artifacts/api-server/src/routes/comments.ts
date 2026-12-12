@@ -1,21 +1,13 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { commentsTable, usersTable } from "@workspace/db/schema";
+import { commentsTable, usersTable, postsTable } from "@workspace/db/schema";
 import { eq, desc } from "drizzle-orm";
+import { getAuthenticatedUser } from "../lib/user-auth";
+import { requireModerator } from "../lib/role-auth";
 
 const router = Router();
 
 // Helper to extract user from token
-function getUserFromToken(req: any): { username: string; displayName: string } | null {
-  const auth = req.headers.authorization;
-  if (!auth || !auth.startsWith("Bearer ")) return null;
-  try {
-    const payload = JSON.parse(Buffer.from(auth.slice(7), "base64url").toString());
-    return { username: payload.username, displayName: payload.displayName };
-  } catch {
-    return null;
-  }
-}
 
 // Get comments for a post
 router.get("/posts/:postId/comments", async (req, res) => {
@@ -43,9 +35,46 @@ router.get("/posts/:postId/comments", async (req, res) => {
   res.json(comments);
 });
 
+// Staff moderation queue
+router.get("/admin/comments", requireModerator, async (req, res) => {
+  const requestedLimit = Number(req.query.limit) || 50;
+  const limit = Math.max(1, Math.min(requestedLimit, 100));
+  const comments = await db.select({
+    id: commentsTable.id,
+    postId: commentsTable.postId,
+    postTitle: postsTable.title,
+    userId: commentsTable.userId,
+    username: usersTable.username,
+    displayName: usersTable.displayName,
+    content: commentsTable.content,
+    createdAt: commentsTable.createdAt,
+  })
+    .from(commentsTable)
+    .leftJoin(usersTable, eq(commentsTable.userId, usersTable.id))
+    .leftJoin(postsTable, eq(commentsTable.postId, postsTable.id))
+    .orderBy(desc(commentsTable.createdAt))
+    .limit(limit);
+  res.json(comments);
+});
+
+router.delete("/admin/comments/:id", requireModerator, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    res.status(400).json({ message: "Некорректный номер комментария." });
+    return;
+  }
+  const [existing] = await db.select({ id: commentsTable.id }).from(commentsTable).where(eq(commentsTable.id, id));
+  if (!existing) {
+    res.status(404).json({ message: "Комментарий не найден." });
+    return;
+  }
+  await db.delete(commentsTable).where(eq(commentsTable.id, id));
+  res.json({ success: true });
+});
+
 // Add comment to a post
 router.post("/posts/:postId/comments", async (req, res) => {
-  const tokenUser = getUserFromToken(req);
+  const tokenUser = getAuthenticatedUser(req);
   if (!tokenUser) { res.status(401).json({ message: "Unauthorized" }); return; }
 
   const postId = parseInt(req.params.postId);
@@ -77,7 +106,7 @@ router.post("/posts/:postId/comments", async (req, res) => {
 
 // Delete a comment
 router.delete("/comments/:id", async (req, res) => {
-  const tokenUser = getUserFromToken(req);
+  const tokenUser = getAuthenticatedUser(req);
   if (!tokenUser) { res.status(401).json({ message: "Unauthorized" }); return; }
 
   const id = parseInt(req.params.id);

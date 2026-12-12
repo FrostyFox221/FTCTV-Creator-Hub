@@ -17,8 +17,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
-  AdminAuthResult,
-  AdminLoginInput,
+  AdminPanelLoginInput,
   Article,
   ArticleInput,
   ArticlesPage,
@@ -35,6 +34,7 @@ import type {
   HealthStatus,
   Livestream,
   LivestreamInput,
+  LoginToAdminPanel200,
   MaintenanceStartInput,
   MaintenanceStatus,
   MessageResponse,
@@ -65,6 +65,92 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Authenticate with the shared admin-panel password
+ */
+export const getLoginToAdminPanelUrl = () => {
+  return `/api/admin/login`;
+};
+
+export const loginToAdminPanel = async (
+  adminPanelLoginInput: AdminPanelLoginInput,
+  options?: RequestInit,
+): Promise<LoginToAdminPanel200> => {
+  return customFetch<LoginToAdminPanel200>(getLoginToAdminPanelUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminPanelLoginInput),
+  });
+};
+
+export const getLoginToAdminPanelMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof loginToAdminPanel>>,
+    TError,
+    { data: BodyType<AdminPanelLoginInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof loginToAdminPanel>>,
+  TError,
+  { data: BodyType<AdminPanelLoginInput> },
+  TContext
+> => {
+  const mutationKey = ["loginToAdminPanel"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof loginToAdminPanel>>,
+    { data: BodyType<AdminPanelLoginInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return loginToAdminPanel(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LoginToAdminPanelMutationResult = NonNullable<
+  Awaited<ReturnType<typeof loginToAdminPanel>>
+>;
+export type LoginToAdminPanelMutationBody = BodyType<AdminPanelLoginInput>;
+export type LoginToAdminPanelMutationError = ErrorType<void>;
+
+/**
+ * @summary Authenticate with the shared admin-panel password
+ */
+export const useLoginToAdminPanel = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof loginToAdminPanel>>,
+    TError,
+    { data: BodyType<AdminPanelLoginInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof loginToAdminPanel>>,
+  TError,
+  { data: BodyType<AdminPanelLoginInput> },
+  TContext
+> => {
+  return useMutation(getLoginToAdminPanelMutationOptions(options));
+};
 
 /**
  * @summary Health check
@@ -729,92 +815,6 @@ export function useGetTelegramStatus<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
-
-/**
- * @summary Admin login
- */
-export const getAdminLoginUrl = () => {
-  return `/api/admin/login`;
-};
-
-export const adminLogin = async (
-  adminLoginInput: AdminLoginInput,
-  options?: RequestInit,
-): Promise<AdminAuthResult> => {
-  return customFetch<AdminAuthResult>(getAdminLoginUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(adminLoginInput),
-  });
-};
-
-export const getAdminLoginMutationOptions = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof adminLogin>>,
-    TError,
-    { data: BodyType<AdminLoginInput> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof adminLogin>>,
-  TError,
-  { data: BodyType<AdminLoginInput> },
-  TContext
-> => {
-  const mutationKey = ["adminLogin"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof adminLogin>>,
-    { data: BodyType<AdminLoginInput> }
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return adminLogin(data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type AdminLoginMutationResult = NonNullable<
-  Awaited<ReturnType<typeof adminLogin>>
->;
-export type AdminLoginMutationBody = BodyType<AdminLoginInput>;
-export type AdminLoginMutationError = ErrorType<void>;
-
-/**
- * @summary Admin login
- */
-export const useAdminLogin = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof adminLogin>>,
-    TError,
-    { data: BodyType<AdminLoginInput> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof adminLogin>>,
-  TError,
-  { data: BodyType<AdminLoginInput> },
-  TContext
-> => {
-  return useMutation(getAdminLoginMutationOptions(options));
-};
 
 /**
  * @summary Get current livestream configuration

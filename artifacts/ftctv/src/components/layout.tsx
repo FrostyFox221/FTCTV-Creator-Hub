@@ -1,22 +1,31 @@
 import { Link, useLocation } from "wouter";
 import { useTheme } from "@/hooks/use-theme";
-import { Moon, Sun, Lock, Menu, X, PlayCircle, User, LogOut, Calendar, Image, Video, FileText, Ticket } from "lucide-react";
+import { Moon, Sun, Lock, Menu, X, PlayCircle, User, LogOut, Calendar, Image, Video, FileText, Ticket, Snowflake } from "lucide-react";
+import { SiTelegram, SiYoutube, SiVk } from "react-icons/si";
 import logoPath from "/logo.png";
 import { useGetMaintenanceStatus, useGetLivestream } from "@workspace/api-client-react";
 import Maintenance from "./maintenance";
 import ComingSoon, { shouldShowComingSoon } from "./coming-soon";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useUserAuth } from "@/hooks/use-user-auth";
+import { SavePageButton } from "@/components/save-page-button";
+import { motion, useReducedMotion } from "framer-motion";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme();
   const [location] = useLocation();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
   const { session, logout } = useUserAuth();
-  const [cookieConsent, setCookieConsent] = useState(() => localStorage.getItem("ftctv_cookie_consent") === "accepted");
+  const [cookieConsent, setCookieConsent] = useState(() => localStorage.getItem("ftctv_cookie_consent_v2") === "accepted");
+  const acceptCookieConsent = () => {
+    localStorage.setItem("ftctv_cookie_consent_v2", "accepted");
+    setCookieConsent(true);
+  };
   const logoWrapperRef = useRef<HTMLDivElement>(null);
   const [showBirthdayText, setShowBirthdayText] = useState(false);
+  const [isStaffBypass, setIsStaffBypass] = useState(false);
   const getBirthdayYears = useCallback(() => {
     const y = new Date().getFullYear() - 2025;
     const mod10 = y % 10; const mod100 = y % 100;
@@ -28,9 +37,92 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { data: livestream } = useGetLivestream({ query: { queryKey: ["livestream"] } });
 
   useEffect(() => {
+    if (!cookieConsent || session || location.startsWith("/admin")) return;
+    let visitorId = localStorage.getItem("ftctv_guest_visitor_id");
+    if (!visitorId) {
+      visitorId = crypto.randomUUID();
+      localStorage.setItem("ftctv_guest_visitor_id", visitorId);
+    }
+    void fetch("/api/admin/guest/visit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ visitorId, path: window.location.pathname }),
+      keepalive: true,
+    }).catch(() => undefined);
+  }, [cookieConsent, location, session]);
+
+  useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 10);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!("IntersectionObserver" in window)) return;
+
+    const revealSelector = 'main section, main article, main [class*="grid"] > *';
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const element = entry.target as HTMLElement;
+        element.dataset.siteReveal = "visible";
+        observer.unobserve(element);
+      }
+    }, { threshold: 0.08, rootMargin: "0px 0px -16px 0px" });
+
+    const scan = (root: Element) => {
+      const elements: HTMLElement[] = [];
+      if (root instanceof HTMLElement && root.matches(revealSelector)) elements.push(root);
+      root.querySelectorAll<HTMLElement>(revealSelector).forEach(element => elements.push(element));
+      for (const element of elements) {
+        if (element.dataset.siteReveal) continue;
+        element.dataset.siteReveal = "hidden";
+        const siblings = element.parentElement ? Array.from(element.parentElement.children) : [];
+        const position = Math.max(0, siblings.indexOf(element));
+        element.style.setProperty("--site-reveal-delay", `${Math.min(position, 6) * 55}ms`);
+        requestAnimationFrame(() => observer.observe(element));
+      }
+    };
+
+    scan(document.body);
+    const mutations = new MutationObserver(records => {
+      for (const record of records) {
+        record.addedNodes.forEach(node => {
+          if (node instanceof Element) scan(node);
+        });
+      }
+    });
+    mutations.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      mutations.disconnect();
+      observer.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const checkAdminSession = () => {
+      const token = localStorage.getItem("ftctv_admin_session");
+      if (!token) {
+        setIsStaffBypass(false);
+        return;
+      }
+      fetch("/api/admin/me", { headers: { Authorization: `Bearer ${token}` } })
+        .then(response => {
+          if (active && !response.ok) localStorage.removeItem("ftctv_admin_session");
+          if (active) setIsStaffBypass(response.ok);
+        })
+        .catch(() => { if (active) setIsStaffBypass(false); });
+    };
+    checkAdminSession();
+    window.addEventListener("ftctv-admin-auth-changed", checkAdminSession);
+    window.addEventListener("storage", checkAdminSession);
+    return () => {
+      active = false;
+      window.removeEventListener("ftctv-admin-auth-changed", checkAdminSession);
+      window.removeEventListener("storage", checkAdminSession);
+    };
   }, []);
 
   // March 19 confetti on header logo — birthday celebration
@@ -123,7 +215,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, [launchConfetti]);
 
 
-  const isAdminLoggedIn = !!localStorage.getItem("ftctv_admin_token");
+  const isAdminLoggedIn = isStaffBypass;
   const isAdminPage = location === "/admin" || location.startsWith("/admin");
 
   // Show maintenance page if active (admin can bypass)
@@ -132,19 +224,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <>
         <Maintenance endsAt={maintenance.endsAt} message={maintenance.message} />
         {!cookieConsent && (
-          <div className="fixed bottom-0 left-0 right-0 z-[100] p-4 animate-in slide-in-from-bottom duration-500">
+          <div className="fixed bottom-0 left-0 right-0 z-[100] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom duration-500">
             <div className="container mx-auto max-w-2xl">
               <div className="bg-card border border-border rounded-2xl shadow-2xl p-5 flex flex-col sm:flex-row items-center gap-4">
                 <div className="text-2xl shrink-0">🍪</div>
                 <div className="flex-1 text-center sm:text-left">
-                  <p className="text-sm font-semibold">Редакторы очень любят печеньки. Разрешите нам, пожалуйста.</p>
-                  <p className="text-xs text-muted-foreground mt-1">Мы используем куки для улучшения работы сайта и вашего опыта.</p>
+                  <p className="text-sm font-semibold">Использование cookies</p>
+                  <p className="text-xs text-muted-foreground mt-1">С вашего согласия сохраняем анонимный идентификатор браузера для учёта гостей сайта; IP-адрес в этих записях не сохраняется.</p>
                 </div>
                 <button
-                  onClick={() => { localStorage.setItem("ftctv_cookie_consent", "accepted"); setCookieConsent(true); }}
+                  onClick={acceptCookieConsent}
                   className="shrink-0 px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
                 >
-                  Разрешить 🍪
+                  Принять и продолжить
                 </button>
               </div>
             </div>
@@ -160,19 +252,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <>
         <ComingSoon />
         {!cookieConsent && (
-          <div className="fixed bottom-0 left-0 right-0 z-[100] p-4 animate-in slide-in-from-bottom duration-500">
+          <div className="fixed bottom-0 left-0 right-0 z-[100] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom duration-500">
             <div className="container mx-auto max-w-2xl">
               <div className="bg-card border border-border rounded-2xl shadow-2xl p-5 flex flex-col sm:flex-row items-center gap-4">
                 <div className="text-2xl shrink-0">🍪</div>
                 <div className="flex-1 text-center sm:text-left">
-                  <p className="text-sm font-semibold">Редакторы очень любят печеньки. Разрешите нам, пожалуйста.</p>
-                  <p className="text-xs text-muted-foreground mt-1">Мы используем куки для улучшения работы сайта и вашего опыта.</p>
+                  <p className="text-sm font-semibold">Использование cookies</p>
+                  <p className="text-xs text-muted-foreground mt-1">С вашего согласия сохраняем анонимный идентификатор браузера для учёта гостей сайта; IP-адрес в этих записях не сохраняется.</p>
                 </div>
                 <button
-                  onClick={() => { localStorage.setItem("ftctv_cookie_consent", "accepted"); setCookieConsent(true); }}
+                  onClick={acceptCookieConsent}
                   className="shrink-0 px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
                 >
-                  Разрешить 🍪
+                  Принять и продолжить
                 </button>
               </div>
             </div>
@@ -185,8 +277,31 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-[100dvh] flex flex-col w-full overflow-x-hidden bg-background text-foreground font-sans transition-colors duration-300">
       <header className={`sticky top-0 z-50 w-full transition-all duration-300 ${isScrolled ? "bg-background/95 backdrop-blur-md shadow-sm" : "bg-background"} border-b`}>
+        <div className="header-snow-layer absolute inset-0 z-10 overflow-hidden pointer-events-none" aria-hidden="true">
+          {Array.from({ length: 14 }, (_, index) => (
+            <span
+              key={index}
+              className="header-snowflake"
+              style={{
+                left: `${(index * 29 + 9) % 97}%`,
+                width: `${7 + (index % 3) * 2}px`,
+                height: `${7 + (index % 3) * 2}px`,
+                animationDelay: `-${((index * 1.73) % 12).toFixed(2)}s`,
+                animationDuration: `${9 + (index % 6)}s`,
+                ["--snow-drift" as string]: `${(index % 2 ? 1 : -1) * (4 + (index % 5))}px`,
+                ["--snow-sway-a" as string]: `${(index % 2 ? 1 : -1) * (3 + (index % 4))}px`,
+                ["--snow-sway-b" as string]: `${(index % 2 ? -1 : 1) * (4 + (index % 3))}px`,
+                ["--snow-sway-c" as string]: `${(index % 2 ? 1 : -1) * (2 + (index % 5))}px`,
+                ["--snow-sway-d" as string]: `${(index % 2 ? -1 : 1) * (2 + (index % 4))}px`,
+                ["--snow-rotation" as string]: `${index % 2 ? 620 + (index % 4) * 70 : -(620 + (index % 4) * 70)}deg`,
+              } as React.CSSProperties}
+            >
+              <Snowflake aria-hidden="true" className="header-snowflake-icon" strokeWidth={1.8} />
+            </span>
+          ))}
+        </div>
         {/* Main header row */}
-        <div className="container mx-auto px-4 h-14 flex items-center justify-between gap-4">
+        <div className="container relative z-20 mx-auto px-4 h-14 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2 shrink-0">
             <div ref={logoWrapperRef} className="relative overflow-hidden">
               <img src={logoPath} alt="FTCTV" className={`h-7 w-auto invert dark:invert-0 dark:brightness-150 transition-opacity duration-700 ${showBirthdayText ? "opacity-0" : "opacity-100"}`} />
@@ -197,7 +312,30 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </Link>
 
-          {/* Desktop nav: Live + Schedule pills */}
+          <nav aria-label="Основные разделы" className="hidden min-w-0 flex-1 items-center justify-center gap-1 xl:flex">
+            {[
+              { href: "/", label: "Главная" },
+              { href: "/live", label: "Прямой эфир" },
+              { href: "/media/schedule", label: "Программа" },
+              { href: "/media/articles", label: "Статьи" },
+              { href: "/gallery", label: "Галерея" },
+              { href: "/videos", label: "Видео" },
+              { href: "/afisha", label: "Афиша" },
+            ].map(({ href, label }) => {
+              const active = href === "/" ? location === "/" : location === href || location.startsWith(`${href}/`);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={`inline-flex h-10 items-center whitespace-nowrap rounded-lg px-2.5 text-[11px] font-semibold uppercase tracking-wide transition-colors ${active ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"}`}
+                >
+                  {label}
+                </Link>
+              );
+            })}
+          </nav>
+
           {/* Live indicator - always visible */}
           {livestream?.isLive && (
             <Link href="/live" className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider text-red-500 hover:bg-red-500/10 transition-colors ml-auto">
@@ -215,7 +353,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            <button className="p-2.5 rounded-full text-foreground/70 hover:bg-secondary hover:text-foreground transition-colors" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
+            <button className="p-2.5 rounded-full text-foreground/70 hover:bg-secondary hover:text-foreground transition-colors" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label={mobileMenuOpen ? "Закрыть меню" : "Открыть меню"} aria-expanded={mobileMenuOpen} aria-controls="ftctv-mobile-nav">
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
@@ -223,7 +361,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {/* Mobile menu */}
         {mobileMenuOpen && (
-          <div className="absolute top-14 left-0 w-full bg-background border-b shadow-lg py-4 px-4 flex flex-col gap-3 z-40">
+          <nav id="ftctv-mobile-nav" aria-label="Мобильная навигация" className="fixed inset-x-0 top-14 bottom-0 w-full overflow-y-auto overscroll-contain bg-background border-b shadow-lg py-4 px-4 flex flex-col gap-3 z-[60]">
             <Link href="/" onClick={() => setMobileMenuOpen(false)} className={`text-sm font-semibold uppercase tracking-wider p-3 rounded-lg ${location === '/' ? 'bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-secondary'}`}>Главная</Link>
             <Link href="/live" onClick={() => setMobileMenuOpen(false)} className={`flex items-center justify-between text-sm font-semibold uppercase tracking-wider p-3 rounded-lg ${location === '/live' ? 'bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-secondary'}`}>
               <span className="flex items-center gap-2">
@@ -275,67 +413,94 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <Link href="/about" onClick={() => setMobileMenuOpen(false)} className={`text-sm font-semibold uppercase tracking-wider p-3 rounded-lg ${location === '/about' ? 'bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-secondary'}`}>О нас</Link>
               </div>
             </div>
-          </div>
+          </nav>
         )}
       </header>
 
       <main className="flex-1 w-full relative pb-12">
-        {children}
+        <motion.div
+          key={location}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.42, ease: "easeOut" }}
+          className="min-h-full"
+        >
+          {children}
+        </motion.div>
       </main>
 
-      <footer className="w-full bg-[#1a1a2e] text-zinc-400 pt-16 pb-[max(4rem,env(safe-area-inset-bottom,4rem))] mt-auto">
-        <div className="container mx-auto px-4 grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-6">
-          <div className="flex flex-col items-center md:items-start gap-4">
-            <img src={logoPath} alt="FTCTV" className="h-10 brightness-200 contrast-200 grayscale" />
-            <p className="text-sm font-medium tracking-wide text-zinc-300">Смотри Своё</p>
+      <footer className="relative mt-auto w-full overflow-hidden border-t border-zinc-700 bg-[#202020] text-zinc-400">
+        <div className="h-px w-full bg-gradient-to-r from-zinc-400/70 via-zinc-500/25 to-transparent" />
+        <div className="container mx-auto px-4 pb-[max(2rem,env(safe-area-inset-bottom,2rem))] pt-10 md:pt-14">
+          <div className="grid grid-cols-1 gap-9 sm:grid-cols-2 lg:grid-cols-[1.1fr_1fr_1.2fr_1.2fr] lg:gap-12">
+            <div className="flex flex-col items-start gap-5">
+              <Link href="/" aria-label="FTCTV — главная" className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300">
+                <img src={logoPath} alt="FTCTV" className="h-9 brightness-200 contrast-200 grayscale" />
+              </Link>
+              <div className="mt-1">
+                <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-500">Социальные сети</p>
+                <div className="flex flex-wrap gap-2">
+                  <a href="https://max.ru/channel_ftctv" target="_blank" rel="noopener noreferrer" aria-label="FTCTV в MAX" title="MAX" className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] transition-all hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"><img src="/max-messenger-logo.png" alt="" className="h-6 w-6 rounded-md" /></a>
+                  <a href="https://t.me/ftctv_official" target="_blank" rel="noopener noreferrer" aria-label="FTCTV в Telegram" title="Telegram" className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#2AABEE] transition-all hover:-translate-y-0.5 hover:border-[#2AABEE]/50 hover:bg-[#2AABEE]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"><SiTelegram size={19} /></a>
+                  <a href="https://youtube.com/@ftctv_live?si=vP00VG7u9JAO4lw_" target="_blank" rel="noopener noreferrer" aria-label="FTCTV на YouTube" title="YouTube" className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#FF0033] transition-all hover:-translate-y-0.5 hover:border-[#FF0033]/50 hover:bg-[#FF0033]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"><SiYoutube size={20} /></a>
+                  <a href="https://copellalive.net/@ftctv" target="_blank" rel="noopener noreferrer" aria-label="FTCTV на Copella Live" title="Copella Live" className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] transition-all hover:-translate-y-0.5 hover:border-[#FE753F]/50 hover:bg-[#FE753F]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"><img src="/copellalive-icon.svg" alt="" className="h-6 w-6 rounded-md" /></a>
+                  <a href="https://vk.ru/ftctv" target="_blank" rel="noopener noreferrer" aria-label="FTCTV во ВКонтакте" title="ВКонтакте" className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-[#0077FF] transition-all hover:-translate-y-0.5 hover:border-[#0077FF]/50 hover:bg-[#0077FF]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"><SiVk size={20} /></a>
+                </div>
+              </div>
+            </div>
+
+            <nav aria-label="Основная навигация" className="flex flex-col items-start gap-3">
+              <h4 className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-white">Навигация</h4>
+              <Link href="/" className="text-sm transition-colors hover:text-white">Главная</Link>
+              <Link href="/live" className="text-sm transition-colors hover:text-white">Прямой эфир</Link>
+              <Link href="/media/schedule" className="text-sm transition-colors hover:text-white">Программа передач</Link>
+              <Link href="/about" className="text-sm transition-colors hover:text-white">О нас</Link>
+            </nav>
+
+            <nav aria-label="Материалы и аккаунт" className="flex flex-col items-start gap-3">
+              <h4 className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-white">Разделы</h4>
+              <Link href="/media/articles" className="text-sm transition-colors hover:text-white">Статьи</Link>
+              <Link href="/gallery" className="text-sm transition-colors hover:text-white">Галерея</Link>
+              <Link href="/videos" className="text-sm transition-colors hover:text-white">Видео</Link>
+              <Link href="/afisha" className="text-sm transition-colors hover:text-white">Афиша</Link>
+              <Link href="/login" className="text-sm transition-colors hover:text-white">Войти / Регистрация</Link>
+            </nav>
+
+            <div className="flex flex-col items-start gap-3">
+              <h4 className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-white">Контакты</h4>
+              <p className="max-w-xs text-sm leading-relaxed">По вопросам рекламы и сотрудничества</p>
+              <a href="mailto:ftcmedia@mail.com" className="break-all text-sm font-semibold text-white underline decoration-white/20 underline-offset-4 transition-colors hover:text-zinc-100 hover:decoration-zinc-300">ftcmedia@mail.com</a>
+            </div>
           </div>
 
-          <div className="flex flex-col items-center md:items-start gap-3">
-            <h4 className="text-white uppercase font-bold tracking-wider mb-2 text-sm">Навигация</h4>
-            <Link href="/" className="hover:text-white transition-colors text-sm">Главная</Link>
-            <Link href="/live" className="hover:text-white transition-colors text-sm">Прямой эфир</Link>
-            <Link href="/media/schedule" className="hover:text-white transition-colors text-sm">Программа передач</Link>
-            <Link href="/media/articles" className="hover:text-white transition-colors text-sm">Статьи</Link>
-            <Link href="/gallery" className="hover:text-white transition-colors text-sm">Галерея</Link>
-            <Link href="/videos" className="hover:text-white transition-colors text-sm">Видео</Link>
-            <Link href="/afisha" className="hover:text-white transition-colors text-sm">Афиша</Link>
-            <Link href="/about" className="hover:text-white transition-colors text-sm">О нас</Link>
-            <Link href="/privacy" className="hover:text-white transition-colors text-sm">Политика конфиденциальности</Link>
-            <Link href="/login" className="hover:text-white transition-colors text-sm">Войти / Регистрация</Link>
+          <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-5 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
+            <p>© FTC MEDIA 2025–{new Date().getFullYear()}. Все права защищены.</p>
+            <Link href="/privacy" className="w-fit transition-colors hover:text-zinc-300">Правовая информация</Link>
           </div>
-
-          <div className="flex flex-col items-center md:items-start gap-3">
-            <h4 className="text-white uppercase font-bold tracking-wider mb-2 text-sm">Контакты</h4>
-            <p className="text-sm">По вопросам рекламы и сотрудничества:</p>
-            <a href="mailto:ftcmedia@mail.com" className="text-white font-semibold hover:text-primary transition-colors">ftcmedia@mail.com</a>
-          </div>
-        </div>
-
-        <div className="container mx-auto px-4 mt-10 pt-8 border-t border-zinc-800">
-          <p className="text-xs uppercase tracking-widest font-semibold text-zinc-500 text-center">© FTC MEDIA 2025–{new Date().getFullYear()}. Все права защищены.</p>
         </div>
       </footer>
 
       {/* Cookie Consent Banner */}
       {!cookieConsent && (
-        <div className="fixed bottom-0 left-0 right-0 z-[100] p-4 animate-in slide-in-from-bottom duration-500">
+        <div className="fixed bottom-0 left-0 right-0 z-[100] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] animate-in slide-in-from-bottom duration-500">
           <div className="container mx-auto max-w-2xl">
             <div className="bg-card border border-border rounded-2xl shadow-2xl p-5 flex flex-col sm:flex-row items-center gap-4">
               <div className="text-2xl shrink-0">🍪</div>
               <div className="flex-1 text-center sm:text-left">
-                <p className="text-sm font-semibold">Редакторы очень любят печеньки. Разрешите нам, пожалуйста.</p>
-                <p className="text-xs text-muted-foreground mt-1">Мы используем куки для улучшения работы сайта и вашего опыта.</p>
+                <p className="text-sm font-semibold">Использование cookies</p>
+                <p className="text-xs text-muted-foreground mt-1">С вашего согласия сохраняем анонимный идентификатор браузера для учёта гостей сайта; IP-адрес в этих записях не сохраняется.</p>
               </div>
               <button
-                onClick={() => { localStorage.setItem("ftctv_cookie_consent", "accepted"); setCookieConsent(true); }}
+                onClick={acceptCookieConsent}
                 className="shrink-0 px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
               >
-                Разрешить 🍪
+                Принять и продолжить
               </button>
             </div>
           </div>
         </div>
       )}
+      <SavePageButton cookieBannerVisible={!cookieConsent} />
     </div>
   );
 }

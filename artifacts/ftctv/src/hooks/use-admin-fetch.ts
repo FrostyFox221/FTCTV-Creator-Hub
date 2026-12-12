@@ -8,10 +8,15 @@ export function useAdminFetch() {
     setIsLoading(true);
     setError(null);
     try {
-      const token = localStorage.getItem("ftctv_admin_token");
+      let token: string | null = null;
+      try {
+        token = localStorage.getItem("ftctv_admin_session");
+      } catch {
+        token = null;
+      }
       const headers = new Headers(options.headers);
       if (token) {
-        headers.set("x-admin-token", token);
+        headers.set("Authorization", `Bearer ${token}`);
       }
       if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
         headers.set("Content-Type", "application/json");

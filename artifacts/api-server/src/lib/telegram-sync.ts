@@ -3,7 +3,7 @@ import { postsTable, settingsTable } from "@workspace/db";
 import { eq, count } from "drizzle-orm";
 import { logger } from "./logger";
 
-const BOT_TOKEN = "8797996336:AAHV9B4xUfQczTKF9TctQJ5lvwOUeFu4r0M";
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 
 function removeEmojis(text: string): string {
   return text
@@ -52,6 +52,10 @@ export async function runTelegramSync(): Promise<{ synced: number; skipped: numb
     }
 
     const botToken = cfg?.telegramBotToken || BOT_TOKEN;
+    if (!botToken) {
+      logger.warn("Telegram bot token is not configured");
+      return { synced: 0, skipped: 0, errors: 0 };
+    }
 
     const offset = lastUpdateId > 0 ? `&offset=${lastUpdateId + 1}` : "";
     const response = await fetch(

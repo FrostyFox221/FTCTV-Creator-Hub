@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { hourlyNewsTable } from "@workspace/db";
 import { eq, desc, gte } from "drizzle-orm";
 import { fetchAndStoreNews, getHourlyNews } from "../services/rss-fetcher";
+import { requireContentEditor } from "../lib/role-auth";
 
 const router = Router();
 
@@ -19,11 +20,7 @@ router.get("/hourly-news", async (_req, res) => {
 });
 
 // Admin: force refresh
-router.post("/hourly-news/refresh", async (req, res) => {
-  const token = req.headers["x-admin-token"];
-  if (token !== "Ftc!_9AdMin#2026_xZq") {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
+router.post("/hourly-news/refresh", requireContentEditor, async (req, res) => {
   try {
     const count = await fetchAndStoreNews();
     return res.json({ message: `Fetched ${count} items` });
@@ -34,11 +31,7 @@ router.post("/hourly-news/refresh", async (req, res) => {
 });
 
 // Admin: update topic for a news item
-router.patch("/hourly-news/:id/topic", async (req, res) => {
-  const token = req.headers["x-admin-token"];
-  if (token !== "Ftc!_9AdMin#2026_xZq") {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
+router.patch("/hourly-news/:id/topic", requireContentEditor, async (req, res) => {
   const id = Number(req.params.id);
   const { topic } = req.body;
   if (!topic || typeof topic !== "string") {
@@ -54,11 +47,7 @@ router.patch("/hourly-news/:id/topic", async (req, res) => {
 });
 
 // Admin: hide/unhide a news item
-router.patch("/hourly-news/:id/visibility", async (req, res) => {
-  const token = req.headers["x-admin-token"];
-  if (token !== "Ftc!_9AdMin#2026_xZq") {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
+router.patch("/hourly-news/:id/visibility", requireContentEditor, async (req, res) => {
   const id = Number(req.params.id);
   const { hidden } = req.body;
   if (typeof hidden !== "boolean") {

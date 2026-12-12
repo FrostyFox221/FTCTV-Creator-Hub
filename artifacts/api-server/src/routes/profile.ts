@@ -5,23 +5,13 @@ import { commentsTable } from "@workspace/db/schema";
 import { forumTopicsTable, forumRepliesTable } from "@workspace/db/schema";
 import { articlesTable } from "@workspace/db/schema";
 import { eq, sql } from "drizzle-orm";
+import { getAuthenticatedUser } from "../lib/user-auth";
 
 const router = Router();
 
-function getUserFromToken(req: any): { username: string; displayName: string } | null {
-  const auth = req.headers.authorization;
-  if (!auth || !auth.startsWith("Bearer ")) return null;
-  try {
-    const payload = JSON.parse(Buffer.from(auth.slice(7), "base64url").toString());
-    return { username: payload.username, displayName: payload.displayName };
-  } catch {
-    return null;
-  }
-}
-
 // Get current user profile
 router.get("/profile/me", async (req, res) => {
-  const tokenUser = getUserFromToken(req);
+  const tokenUser = getAuthenticatedUser(req);
   if (!tokenUser) { res.status(401).json({ message: "Unauthorized" }); return; }
 
   const [user] = await db
@@ -42,7 +32,7 @@ router.get("/profile/me", async (req, res) => {
 
 // Get user activity stats
 router.get("/profile/me/stats", async (req, res) => {
-  const tokenUser = getUserFromToken(req);
+  const tokenUser = getAuthenticatedUser(req);
   if (!tokenUser) { res.status(401).json({ message: "Unauthorized" }); return; }
 
   const [user] = await db
@@ -86,7 +76,7 @@ router.get("/profile/me/stats", async (req, res) => {
 
 // Update profile (displayName, avatarUrl)
 router.patch("/profile/me", async (req, res) => {
-  const tokenUser = getUserFromToken(req);
+  const tokenUser = getAuthenticatedUser(req);
   if (!tokenUser) { res.status(401).json({ message: "Unauthorized" }); return; }
 
   const { displayName, avatarUrl } = req.body ?? {};

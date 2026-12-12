@@ -1,5 +1,7 @@
 import { useState, useCallback } from "react";
 import type { UppyFile } from "@uppy/core";
+import { getUploadAuthorization } from "./auth";
+import { MAX_UPLOAD_BYTES } from "./limits";
 
 interface UploadMetadata {
   name: string;
@@ -20,38 +22,66 @@ interface UseUploadOptions {
   onError?: (error: Error) => void;
 }
 
+async function requestUploadUrl(
+  basePath: string,
+  file: { name: string; size: number | null; type?: string },
+): Promise<UploadResponse> {
+  const size = file.size ?? 0;
+  if (size <= 0) throw new Error("Не удалось определить размер файла.");
+  if (size > MAX_UPLOAD_BYTES) throw new Error("Максимальный размер файла — 5 ГБ.");
+  const authorization = getUploadAuthorization();
+  const response = await fetch(`${basePath}/uploads/request-url`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(authorization ? { Authorization: authorization } : {}),
+    },
+    body: JSON.stringify({
+      name: file.name,
+      size,
+      contentType: file.type || "application/octet-stream",
+    }),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.error || "Не удалось подготовить загрузку файла.");
+  }
+  return response.json();
+}
+
+function uploadToStorage(
+  file: Blob,
+  uploadURL: string,
+  onProgress: (percent: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", uploadURL);
+    request.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    const authorization = getUploadAuthorization();
+    if (authorization) request.setRequestHeader("Authorization", authorization);
+    request.upload.onprogress = event => {
+      if (event.lengthComputable && event.total > 0) onProgress(event.loaded / event.total);
+    };
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) {
+        resolve();
+        return;
+      }
+      let message = "Не удалось загрузить файл в хранилище.";
+      try { message = JSON.parse(request.responseText).error || message; } catch { /* keep fallback */ }
+      reject(new Error(message));
+    };
+    request.onerror = () => reject(new Error("Ошибка сети при загрузке файла."));
+    request.onabort = () => reject(new Error("Загрузка файла отменена."));
+    request.send(file);
+  });
+}
+
 /**
- * React hook for handling file uploads with presigned URLs.
- *
- * This hook implements the two-step presigned URL upload flow:
- * 1. Request a presigned URL from your backend (sends JSON metadata, NOT the file)
- * 2. Upload the file directly to the presigned URL
- *
- * @example
- * ```tsx
- * function FileUploader() {
- *   const { uploadFile, isUploading, error } = useUpload({
- *     onSuccess: (response) => {
- *       console.log("Uploaded to:", response.objectPath);
- *     },
- *   });
- *
- *   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
- *     const file = e.target.files?.[0];
- *     if (file) {
- *       await uploadFile(file);
- *     }
- *   };
- *
- *   return (
- *     <div>
- *       <input type="file" onChange={handleFileChange} disabled={isUploading} />
- *       {isUploading && <p>Uploading...</p>}
- *       {error && <p>Error: {error.message}</p>}
- *     </div>
- *   );
- * }
- * ```
+ * Upload files directly to local storage using a streaming PUT request.
+ * The server streams to disk and never buffers a multi-gigabyte file in RAM.
  */
 export function useUpload(options: UseUploadOptions = {}) {
   const basePath = options.basePath ?? "/api/storage";
@@ -59,73 +89,31 @@ export function useUpload(options: UseUploadOptions = {}) {
   const [error, setError] = useState<Error | null>(null);
   const [progress, setProgress] = useState(0);
 
-  const requestUploadUrl = useCallback(
-    async (file: File): Promise<UploadResponse> => {
-      const response = await fetch(`${basePath}/uploads/request-url`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: file.name,
-          size: file.size,
-          contentType: file.type || "application/octet-stream",
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || "Failed to get upload URL");
-      }
-
-      return response.json();
-    },
-    []
-  );
-
-  const uploadToPresignedUrl = useCallback(
-    async (file: File, uploadURL: string): Promise<void> => {
-      const response = await fetch(uploadURL, {
-        method: "PUT",
-        body: file,
-        headers: {
-          "Content-Type": file.type || "application/octet-stream",
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to upload file to storage");
-      }
-    },
-    []
-  );
-
   const uploadFile = useCallback(
     async (file: File): Promise<UploadResponse | null> => {
       setIsUploading(true);
       setError(null);
       setProgress(0);
-
       try {
-        setProgress(10);
-        const uploadResponse = await requestUploadUrl(file);
-
-        setProgress(30);
-        await uploadToPresignedUrl(file, uploadResponse.uploadURL);
-
+        setProgress(2);
+        const uploadResponse = await requestUploadUrl(basePath, file);
+        setProgress(5);
+        await uploadToStorage(file, uploadResponse.uploadURL, fraction => {
+          setProgress(Math.min(99, 5 + Math.round(fraction * 94)));
+        });
         setProgress(100);
         options.onSuccess?.(uploadResponse);
         return uploadResponse;
       } catch (err) {
-        const error = err instanceof Error ? err : new Error("Upload failed");
-        setError(error);
-        options.onError?.(error);
+        const uploadError = err instanceof Error ? err : new Error("Upload failed");
+        setError(uploadError);
+        options.onError?.(uploadError);
         return null;
       } finally {
         setIsUploading(false);
       }
     },
-    [requestUploadUrl, uploadToPresignedUrl, options]
+    [basePath, options]
   );
 
   const getUploadParameters = useCallback(
@@ -136,37 +124,19 @@ export function useUpload(options: UseUploadOptions = {}) {
       url: string;
       headers?: Record<string, string>;
     }> => {
-      const response = await fetch(`${basePath}/uploads/request-url`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: file.name,
-          size: file.size,
-          contentType: file.type || "application/octet-stream",
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to get upload URL");
-      }
-
-      const data = await response.json();
+      const response = await requestUploadUrl(basePath, file);
+      const authorization = getUploadAuthorization();
       return {
         method: "PUT",
-        url: data.uploadURL,
-        headers: { "Content-Type": file.type || "application/octet-stream" },
+        url: response.uploadURL,
+        headers: {
+          "Content-Type": file.type || "application/octet-stream",
+          ...(authorization ? { Authorization: authorization } : {}),
+        },
       };
     },
-    []
+    [basePath]
   );
 
-  return {
-    uploadFile,
-    getUploadParameters,
-    isUploading,
-    error,
-    progress,
-  };
+  return { uploadFile, getUploadParameters, isUploading, error, progress };
 }

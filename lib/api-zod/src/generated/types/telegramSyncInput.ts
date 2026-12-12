@@ -7,6 +7,5 @@
  */
 
 export interface TelegramSyncInput {
-  adminToken: string;
   limit?: number;
 }

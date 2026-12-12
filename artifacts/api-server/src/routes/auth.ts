@@ -4,11 +4,18 @@ import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { sendRegistrationNotification } from "../utils/mailer.js";
+import { assertAuthTokenSecretConfigured, createUserToken } from "../lib/user-auth";
+
 const router = Router();
 
-function makeToken(username: string, displayName: string, userId: number): string {
-  const payload = { username, displayName, userId, iat: Date.now() };
-  return Buffer.from(JSON.stringify(payload)).toString("base64url");
+function respondIfSessionSecretMissing(res: import("express").Response): boolean {
+  try {
+    assertAuthTokenSecretConfigured();
+    return false;
+  } catch {
+    res.status(503).json({ message: "Регистрация и вход временно недоступны: сервер не настроил секрет сессий." });
+    return true;
+  }
 }
 
 router.post("/auth/register", async (req, res) => {
@@ -31,23 +38,38 @@ router.post("/auth/register", async (req, res) => {
     return;
   }
 
+  // Check session signing configuration before writing the account to the database.
+  if (respondIfSessionSecretMissing(res)) return;
 
-  const existing = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.username, username));
-  if (existing.length > 0) {
-    res.status(400).json({ message: "Этот логин уже занят" });
-    return;
+  try {
+    const existing = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.username, username));
+    if (existing.length > 0) {
+      res.status(400).json({ message: "Этот логин уже занят" });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const [{ id: newId }] = await db.insert(usersTable).values({ username, displayName, passwordHash, email }).$returningId();
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.id, newId));
+    if (!user) {
+      res.status(500).json({ message: "Не удалось завершить регистрацию. Попробуйте позже." });
+      return;
+    }
+
+    const token = createUserToken({ userId: user.id, username: user.username, displayName: user.displayName });
+    res.status(201).json({ token, username: user.username, displayName: user.displayName, avatarUrl: user.avatarUrl });
+
+    // Email notification failures must never turn a successful registration into an error.
+    void sendRegistrationNotification({ username: user.username, displayName: user.displayName, email });
+  } catch (error) {
+    req.log.error({ err: error }, "Registration failed");
+    const cause = error as { code?: string; cause?: { code?: string } };
+    if (cause.code === "ER_DUP_ENTRY" || cause.cause?.code === "ER_DUP_ENTRY") {
+      res.status(409).json({ message: "Этот логин уже занят" });
+      return;
+    }
+    if (!res.headersSent) res.status(500).json({ message: "Не удалось завершить регистрацию. Попробуйте позже." });
   }
-
-  const passwordHash = await bcrypt.hash(password, 10);
-  const [{ id: newId }] = await db.insert(usersTable).values({ username, displayName, passwordHash, email }).$returningId();
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, newId));
-
-
-  const token = makeToken(user.username, user.displayName, user.id);
-  res.status(201).json({ token, username: user.username, displayName: user.displayName, avatarUrl: user.avatarUrl });
-
-  // Non-blocking: send registration notification email
-  sendRegistrationNotification({ username: user.username, displayName: user.displayName, email });
 });
 
 router.post("/auth/login", async (req, res) => {
@@ -56,21 +78,27 @@ router.post("/auth/login", async (req, res) => {
     res.status(400).json({ message: "Неверные данные" });
     return;
   }
+  if (respondIfSessionSecretMissing(res)) return;
 
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.username, username));
-  if (!user) {
-    res.status(401).json({ message: "Неверный логин или пароль" });
-    return;
+  try {
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.username, username));
+    if (!user) {
+      res.status(401).json({ message: "Неверный логин или пароль" });
+      return;
+    }
+
+    const valid = await bcrypt.compare(password, user.passwordHash);
+    if (!valid) {
+      res.status(401).json({ message: "Неверный логин или пароль" });
+      return;
+    }
+
+    const token = createUserToken({ userId: user.id, username: user.username, displayName: user.displayName });
+    res.json({ token, username: user.username, displayName: user.displayName, avatarUrl: user.avatarUrl });
+  } catch (error) {
+    req.log.error({ err: error }, "Login failed");
+    if (!res.headersSent) res.status(500).json({ message: "Не удалось выполнить вход. Попробуйте позже." });
   }
-
-  const valid = await bcrypt.compare(password, user.passwordHash);
-  if (!valid) {
-    res.status(401).json({ message: "Неверный логин или пароль" });
-    return;
-  }
-
-  const token = makeToken(user.username, user.displayName, user.id);
-  res.json({ token, username: user.username, displayName: user.displayName, avatarUrl: user.avatarUrl });
 });
 
 export default router;

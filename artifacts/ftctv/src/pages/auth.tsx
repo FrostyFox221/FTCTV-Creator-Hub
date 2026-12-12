@@ -35,14 +35,14 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center px-4">
+    <div className="min-h-[70vh] flex items-center justify-center px-4 py-8 sm:py-10">
       <div className="w-full max-w-md">
-        <div className="flex flex-col items-center mb-8">
-          <img src={logoPath} alt="FTCTV" className="h-10 invert dark:invert-0 mb-4" />
+        <div className="flex flex-col items-center mb-6 sm:mb-8">
+          <img src={logoPath} alt="FTCTV" className="hidden sm:block h-9 invert dark:invert-0 mb-4" />
           <h1 className="text-2xl font-black uppercase tracking-tight">Вход в аккаунт</h1>
           <p className="text-muted-foreground text-sm mt-1">Войдите, чтобы участвовать в форуме и подавать статьи</p>
         </div>
-        <form onSubmit={handleSubmit} className="bg-card border rounded-2xl p-8 flex flex-col gap-4 shadow-sm">
+        <form onSubmit={handleSubmit} className="bg-card border rounded-2xl p-5 sm:p-8 flex flex-col gap-4 shadow-sm">
           <div className="flex flex-col gap-2">
             <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Логин</label>
             <Input
@@ -112,14 +112,14 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center px-4">
+    <div className="min-h-[70vh] flex items-center justify-center px-4 py-8 sm:py-10">
       <div className="w-full max-w-md">
-        <div className="flex flex-col items-center mb-8">
-          <img src={logoPath} alt="FTCTV" className="h-10 invert dark:invert-0 mb-4" />
+        <div className="flex flex-col items-center mb-6 sm:mb-8">
+          <img src={logoPath} alt="FTCTV" className="hidden sm:block h-9 invert dark:invert-0 mb-4" />
           <h1 className="text-2xl font-black uppercase tracking-tight">Регистрация</h1>
           <p className="text-muted-foreground text-sm mt-1">Создайте аккаунт на FTCTV</p>
         </div>
-        <form onSubmit={handleSubmit} className="bg-card border rounded-2xl p-8 flex flex-col gap-4 shadow-sm">
+        <form onSubmit={handleSubmit} className="bg-card border rounded-2xl p-5 sm:p-8 flex flex-col gap-4 shadow-sm">
           <div className="flex flex-col gap-2">
             <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Логин (только латиница/цифры/_)</label>
             <Input

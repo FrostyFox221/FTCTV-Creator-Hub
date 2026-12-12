@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { settingsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { requireAdmin } from "./admin";
+import { requireSiteManager } from "../lib/role-auth";
 
 const router = Router();
 
@@ -33,7 +33,7 @@ function getAutoMaintenanceStatus(): { isActive: boolean; endsAt: string | null 
 
 async function getMaintenanceStatus(): Promise<{ isActive: boolean; endsAt: string | null; message: string }> {
   const settings = await getSettings();
-  const defaultMessage = "Ведутся плановые технические работы. Сайт скоро вернётся в эфир.";
+  const defaultMessage = "На сайте проводятся плановые профилактические работы.";
 
   // Manual override takes priority
   if (settings?.maintenanceManual) {
@@ -65,7 +65,7 @@ router.get("/maintenance", async (_req, res) => {
   res.json(await getMaintenanceStatus());
 });
 
-router.post("/maintenance/start", requireAdmin, async (req, res) => {
+router.post("/maintenance/start", requireSiteManager, async (req, res) => {
   const { endsAt, message } = req.body ?? {};
   if (!endsAt || typeof endsAt !== "string") {
     res.status(400).json({ message: "endsAt is required" });
@@ -85,7 +85,7 @@ router.post("/maintenance/start", requireAdmin, async (req, res) => {
     await db.insert(settingsTable).values({
       siteName: "FTCTV.Online",
       telegramChannel: "",
-      footerText: "FTC CREATE PRODUCTION 2026. Все права защищены.",
+      footerText: `FTC MEDIA 2025–${new Date().getFullYear()}. Все права защищены.`,
       contactEmail: "ftcmedia@mail.com",
       maintenanceManual: true,
       maintenanceEndsAt: endsAt,
@@ -96,7 +96,7 @@ router.post("/maintenance/start", requireAdmin, async (req, res) => {
   res.json(await getMaintenanceStatus());
 });
 
-router.post("/maintenance/stop", requireAdmin, async (req, res) => {
+router.post("/maintenance/stop", requireSiteManager, async (req, res) => {
   const settings = await getSettings();
   if (settings) {
     await db.update(settingsTable)

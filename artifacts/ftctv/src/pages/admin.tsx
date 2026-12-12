@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { useAdminLogin, useGetPosts, useGetLivestream, useGetSettings, useGetTelegramStatus, useGetSchedule, useGetBanners, useGetMaintenanceStatus, useStartMaintenance, useStopMaintenance, useGetStories } from "@workspace/api-client-react";
+import { useState, useEffect, useRef, useCallback, type FormEvent } from "react";
+import { useGetPosts, useGetLivestream, useGetTelegramStatus, useGetSchedule, useGetBanners, useGetMaintenanceStatus, useGetStories } from "@workspace/api-client-react";
 import { useAdminFetch } from "@/hooks/use-admin-fetch";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,165 +10,260 @@ import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2, Settings, Radio, MessageCircle, FileText, Lock, Calendar, Upload, Edit2, Star, Image, WrenchIcon, CircleDot, FolderOpen, Users, Film, ListVideo, ChevronUp, ChevronDown, X, Ticket } from "lucide-react";
 import { useUpload } from "@workspace/object-storage-web/use-upload";
-import logoPath from "/logo.png";
+import { MAX_UPLOAD_BYTES } from "@workspace/object-storage-web/limits";
+import { getUploadAuthorization } from "@workspace/object-storage-web/auth";
 import RichTextEditor from "@/components/rich-text-editor";
 
+const ADMIN_TOKEN_KEY = "ftctv_admin_session";
+
 export default function Admin() {
-  const [token, setToken] = useState(localStorage.getItem("ftctv_admin_token") || "");
+  const [adminToken, setAdminToken] = useState<string | null>(() => localStorage.getItem(ADMIN_TOKEN_KEY));
   const [password, setPassword] = useState("");
-  
-  const loginMutation = useAdminLogin();
-  const { toast } = useToast();
-  
-  // Dashboard stats queries
-  const { data: postsData } = useGetPosts({ page: 1, limit: 1 }, { query: { queryKey: ["admin_dashboard_posts"], enabled: !!token } });
-  const { data: liveData } = useGetLivestream({ query: { queryKey: ["admin_dashboard_live"], enabled: !!token } });
-  const { data: tgStatus } = useGetTelegramStatus({ query: { queryKey: ["admin_dashboard_tg"], enabled: !!token } });
+  const [, navigate] = useLocation();
+  const [role, setRole] = useState<"shared-admin" | null>(null);
+  const [checkingRole, setCheckingRole] = useState(true);
+  const [accessError, setAccessError] = useState("");
+  const [activeTab, setActiveTab] = useState("posts");
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    loginMutation.mutate({ data: { password } }, {
-      onSuccess: (res) => {
-        if (res.success) {
-          setToken(res.token);
-          localStorage.setItem("ftctv_admin_token", res.token);
-          toast({ title: "Успешный вход", variant: "default" });
-        } else {
-          toast({ title: "Ошибка входа", description: "Неверный пароль", variant: "destructive" });
-        }
-      },
-      onError: () => {
-        toast({ title: "Ошибка", description: "Сбой сервера", variant: "destructive" });
-      }
-    });
+  useEffect(() => {
+    if (!adminToken) {
+      setRole(null);
+      setCheckingRole(false);
+      return;
+    }
+    let active = true;
+    setCheckingRole(true);
+    fetch("/api/admin/me", { headers: { Authorization: `Bearer ${adminToken}` } })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || "Нет доступа к панели управления.");
+        return data;
+      })
+      .then(() => {
+        if (!active) return;
+        setRole("shared-admin");
+        setAccessError("");
+        setActiveTab("posts");
+        setCheckingRole(false);
+      })
+      .catch((error) => {
+        if (!active) return;
+        localStorage.removeItem(ADMIN_TOKEN_KEY);
+        window.dispatchEvent(new Event("ftctv-admin-auth-changed"));
+        setAdminToken(null);
+        setRole(null);
+        setAccessError(error instanceof Error ? error.message : "Не удалось проверить доступ.");
+        setCheckingRole(false);
+      });
+    return () => { active = false; };
+  }, [adminToken]);
+
+  const loginWithPassword = async (event: FormEvent) => {
+    event.preventDefault();
+    setAccessError("");
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.token) throw new Error(data.message || "Не удалось войти.");
+      localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+      window.dispatchEvent(new Event("ftctv-admin-auth-changed"));
+      setAdminToken(data.token);
+      setPassword("");
+    } catch (error) {
+      setAccessError(error instanceof Error ? error.message : "Не удалось войти.");
+    }
   };
 
-  const logout = () => {
-    setToken("");
-    localStorage.removeItem("ftctv_admin_token");
+  const logoutFromAdmin = () => {
+    localStorage.removeItem(ADMIN_TOKEN_KEY);
+    window.dispatchEvent(new Event("ftctv-admin-auth-changed"));
+    setAdminToken(null);
+    setRole(null);
   };
 
-  if (!token) {
+  const isStaff = !!role;
+  const isAdmin = isStaff;
+  const canEdit = isStaff;
+  const canModerate = isStaff;
+
+  const { data: postsData } = useGetPosts({ page: 1, limit: 1 }, { query: { queryKey: ["admin_dashboard_posts"], enabled: isStaff } });
+  const { data: liveData } = useGetLivestream({ query: { queryKey: ["admin_dashboard_live"], enabled: isStaff } });
+  const { data: tgStatus } = useGetTelegramStatus({ query: { queryKey: ["admin_dashboard_tg"], enabled: isStaff } });
+
+  const tabs = [
+    { id: "posts", label: "Новости", icon: FileText, visible: canEdit },
+    { id: "banners", label: "Реклама", icon: Image, visible: isAdmin },
+    { id: "stories", label: "Истории", icon: CircleDot, visible: canEdit },
+    { id: "schedule", label: "Программа передач", icon: Calendar, visible: canEdit },
+    { id: "live", label: "Прямой эфир", icon: Radio, visible: isAdmin },
+    { id: "telegram", label: "Telegram", icon: MessageCircle, visible: isAdmin },
+    { id: "maintenance", label: "Профилактика", icon: WrenchIcon, visible: isAdmin },
+    { id: "settings", label: "Настройки", icon: Settings, visible: isAdmin },
+    { id: "gallery", label: "Галерея", icon: FolderOpen, visible: canEdit },
+    { id: "articles", label: "Статьи", icon: FileText, visible: canEdit },
+    { id: "videos", label: "Видео", icon: Film, visible: canEdit },
+    { id: "afisha", label: "Афиша", icon: Ticket, visible: canEdit },
+    { id: "moderation", label: "Сообщество", icon: Users, visible: canModerate },
+    { id: "users", label: "Пользователи", icon: Users, visible: isAdmin },
+  ].filter((tab) => tab.visible);
+
+  if (!adminToken) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center p-4 relative overflow-hidden bg-background">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-[100px] pointer-events-none" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-primary/5 rounded-full blur-[100px] pointer-events-none" />
-        
-        <form onSubmit={handleLogin} className="w-full max-w-md bg-card p-10 rounded-3xl border border-border shadow-2xl flex flex-col gap-8 relative z-10">
-          <div className="flex flex-col items-center text-center gap-4">
-            <div className="w-16 h-16 bg-secondary rounded-full flex items-center justify-center mb-2 border border-border/50">
-              <Lock className="w-6 h-6 text-foreground/70" />
-            </div>
-            <img src={logoPath} alt="FTCTV" className="h-6 invert dark:invert-0 dark:brightness-150 mb-2 opacity-50" />
-            <h1 className="text-2xl font-black uppercase tracking-tight text-foreground">Вход в систему</h1>
-            <p className="text-sm text-muted-foreground font-light">Доступ только для редакции FTCTV</p>
-          </div>
-          
-          <div className="flex flex-col gap-4">
-            <Input 
-              type="password" 
-              placeholder="Пароль администратора" 
-              value={password} 
-              onChange={(e) => setPassword(e.target.value)}
-              className="text-center text-lg font-mono py-6 rounded-xl bg-secondary/50 border-transparent focus:bg-background focus:border-primary"
-              required
-            />
-            <Button type="submit" size="lg" className="w-full uppercase font-bold tracking-wider rounded-xl shadow-lg" disabled={loginMutation.isPending}>
-              {loginMutation.isPending ? "Проверка..." : "Войти"}
-            </Button>
-          </div>
+      <div className="min-h-[60vh] flex items-center justify-center p-4">
+        <form onSubmit={loginWithPassword} className="w-full max-w-md rounded-3xl border bg-card p-8 shadow-xl">
+          <Lock className="mx-auto mb-4 h-8 w-8 text-primary" />
+          <h1 className="text-center text-2xl font-black uppercase">Панель управления</h1>
+          <p className="mt-3 text-center text-sm text-muted-foreground">Введите пароль панели для продолжения.</p>
+          <Input className="mt-6" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Пароль панели" required />
+          {accessError && <p className="mt-3 text-sm text-destructive">{accessError}</p>}
+          <Button className="mt-5 w-full" type="submit">Войти</Button>
         </form>
       </div>
     );
   }
 
+  if (checkingRole) {
+    return <div className="min-h-[50vh] flex items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" /></div>;
+  }
+
+
   return (
     <div className="container mx-auto px-4 py-8 max-w-6xl">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
         <div>
-          <h1 className="text-3xl font-black uppercase tracking-tighter">Панель управления</h1>
-          <p className="text-muted-foreground font-light text-sm mt-1">Редактирование новостей и настроек сайта</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-black uppercase tracking-tighter">Панель управления</h1>
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold uppercase text-primary">Общий доступ</span>
+          </div>
+          <p className="text-muted-foreground font-light text-sm mt-1">Все разделы доступны после входа по общему паролю панели.</p>
         </div>
-        <Button variant="outline" onClick={logout} className="text-xs uppercase font-bold tracking-wider rounded-full">
-          Выход
-        </Button>
+        <div className="flex gap-2"><Button variant="outline" onClick={logoutFromAdmin} className="text-xs uppercase font-bold tracking-wider rounded-full">Выйти</Button><Button variant="outline" onClick={() => navigate("/")} className="text-xs uppercase font-bold tracking-wider rounded-full">Закрыть панель</Button></div>
       </div>
 
-      {/* Dashboard Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
         <div className="bg-card border rounded-2xl p-5 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5 text-primary" />
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Всего новостей</p>
-            <p className="text-2xl font-black">{postsData?.total || 0}</p>
-          </div>
+          <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0"><FileText className="w-5 h-5 text-primary" /></div>
+          <div><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Всего новостей</p><p className="text-2xl font-black">{postsData?.total || 0}</p></div>
         </div>
         <div className="bg-card border rounded-2xl p-5 shadow-sm flex items-center gap-4">
-          <div className={`w-12 h-12 rounded-full ${liveData?.isLive ? 'bg-red-500/10' : 'bg-secondary'} flex items-center justify-center shrink-0`}>
-            <Radio className={`w-5 h-5 ${liveData?.isLive ? 'text-red-500 animate-pulse' : 'text-muted-foreground'}`} />
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Статус эфира</p>
-            <p className="text-lg font-black">{liveData?.isLive ? 'В ЭФИРЕ' : 'Офлайн'}</p>
-          </div>
+          <div className={`w-12 h-12 rounded-full ${liveData?.isLive ? 'bg-red-500/10' : 'bg-secondary'} flex items-center justify-center shrink-0`}><Radio className={`w-5 h-5 ${liveData?.isLive ? 'text-red-500 animate-pulse' : 'text-muted-foreground'}`} /></div>
+          <div><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Статус эфира</p><p className="text-lg font-black">{liveData?.isLive ? 'В ЭФИРЕ' : 'Офлайн'}</p></div>
         </div>
         <div className="bg-card border rounded-2xl p-5 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-[#0088cc]/10 flex items-center justify-center shrink-0">
-            <MessageCircle className="w-5 h-5 text-[#0088cc]" />
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Синхронизация TG</p>
-            <p className="text-sm font-semibold mt-1 truncate">{tgStatus?.lastSync ? formatDate(tgStatus.lastSync) : 'Нет данных'}</p>
-          </div>
+          <div className="w-12 h-12 rounded-full bg-[#0088cc]/10 flex items-center justify-center shrink-0"><MessageCircle className="w-5 h-5 text-[#0088cc]" /></div>
+          <div><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Синхронизация TG</p><p className="text-sm font-semibold mt-1 truncate">{tgStatus?.lastSync ? formatDate(tgStatus.lastSync) : 'Нет данных'}</p></div>
         </div>
       </div>
 
-      <Tabs defaultValue="posts" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="mb-8 w-full justify-start flex-wrap bg-transparent h-auto p-0 gap-1 border-b rounded-none pb-px">
-          {[
-            { id: "posts", label: "Новости", icon: FileText },
-            { id: "banners", label: "Реклама", icon: Image },
-            { id: "stories", label: "Истории", icon: CircleDot },
-            { id: "schedule", label: "Программа передач", icon: Calendar },
-            { id: "live", label: "Прямой эфир", icon: Radio },
-            { id: "telegram", label: "Telegram", icon: MessageCircle },
-            { id: "maintenance", label: "Профилактика", icon: WrenchIcon },
-            { id: "settings", label: "Настройки", icon: Settings },
-            { id: "gallery", label: "Галерея", icon: FolderOpen },
-            { id: "articles", label: "Статьи", icon: FileText },
-            { id: "users", label: "Пользователи", icon: Users },
-            { id: "videos", label: "Видео", icon: Film },
-            { id: "afisha", label: "Афиша", icon: Ticket }
-          ].map(tab => (
-            <TabsTrigger
-              key={tab.id}
-              value={tab.id}
-              className="rounded-t-xl rounded-b-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-card px-3 py-2.5 uppercase tracking-wider text-[11px] font-bold flex items-center gap-1.5 text-muted-foreground data-[state=active]:text-foreground transition-colors whitespace-nowrap"
-            >
-              <tab.icon className="w-4 h-4" />
-              {tab.label}
+          {tabs.map(tab => (
+            <TabsTrigger key={tab.id} value={tab.id} className="rounded-t-xl rounded-b-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-card px-3 py-2.5 uppercase tracking-wider text-[11px] font-bold flex items-center gap-1.5 text-muted-foreground data-[state=active]:text-foreground transition-colors whitespace-nowrap">
+              <tab.icon className="w-4 h-4" />{tab.label}
             </TabsTrigger>
           ))}
         </TabsList>
 
         <div className="bg-card border rounded-b-2xl rounded-tr-2xl shadow-sm min-h-[400px]">
-          <TabsContent value="posts" className="m-0 p-0"><PostsTab /></TabsContent>
-          <TabsContent value="banners" className="m-0 p-0"><BannersTab /></TabsContent>
-          <TabsContent value="stories" className="m-0 p-0"><StoriesTab /></TabsContent>
-          <TabsContent value="schedule" className="m-0 p-0"><ScheduleTab /></TabsContent>
-          <TabsContent value="live" className="m-0 p-0"><LiveTab /></TabsContent>
-          <TabsContent value="telegram" className="m-0 p-0"><TelegramTab /></TabsContent>
-          <TabsContent value="maintenance" className="m-0 p-0"><MaintenanceTab /></TabsContent>
-          <TabsContent value="settings" className="m-0 p-0"><SettingsTab /></TabsContent>
-          <TabsContent value="gallery" className="m-0 p-0"><GalleryTab /></TabsContent>
-          <TabsContent value="articles" className="m-0 p-0"><ArticlesTab /></TabsContent>
-          <TabsContent value="users" className="m-0 p-0"><UsersTab /></TabsContent>
-          <TabsContent value="videos" className="m-0 p-0"><VideosTab /></TabsContent>
-          <TabsContent value="afisha" className="m-0 p-0"><AfishaTab /></TabsContent>
+          {canEdit && <TabsContent value="posts" className="m-0 p-0"><PostsTab /></TabsContent>}
+          {isAdmin && <TabsContent value="banners" className="m-0 p-0"><BannersTab /></TabsContent>}
+          {canEdit && <TabsContent value="stories" className="m-0 p-0"><StoriesTab /></TabsContent>}
+          {canEdit && <TabsContent value="schedule" className="m-0 p-0"><ScheduleTab /></TabsContent>}
+          {isAdmin && <TabsContent value="live" className="m-0 p-0"><LiveTab /></TabsContent>}
+          {isAdmin && <TabsContent value="telegram" className="m-0 p-0"><TelegramTab /></TabsContent>}
+          {isAdmin && <TabsContent value="maintenance" className="m-0 p-0"><MaintenanceTab /></TabsContent>}
+          {isAdmin && <TabsContent value="settings" className="m-0 p-0"><SettingsTab /></TabsContent>}
+          {canEdit && <TabsContent value="gallery" className="m-0 p-0"><GalleryTab /></TabsContent>}
+          {canEdit && <TabsContent value="articles" className="m-0 p-0"><ArticlesTab /></TabsContent>}
+          {canEdit && <TabsContent value="videos" className="m-0 p-0"><VideosTab /></TabsContent>}
+          {canEdit && <TabsContent value="afisha" className="m-0 p-0"><AfishaTab /></TabsContent>}
+          {canModerate && <TabsContent value="moderation" className="m-0 p-0"><ModerationTab /></TabsContent>}
+          {isAdmin && <TabsContent value="users" className="m-0 p-0"><UsersTab /></TabsContent>}
         </div>
       </Tabs>
+    </div>
+  );
+}
+
+function ModerationTab() {
+  const { fetchWithToken, isLoading } = useAdminFetch();
+  const { toast } = useToast();
+  const [comments, setComments] = useState<any[]>([]);
+  const [topics, setTopics] = useState<any[]>([]);
+
+  const loadQueue = useCallback(async () => {
+    try {
+      const [commentList, topicData] = await Promise.all([
+        fetchWithToken<any[]>("/api/admin/comments?limit=50"),
+        fetchWithToken<{ topics?: any[] }>("/api/forum/topics"),
+      ]);
+      setComments(Array.isArray(commentList) ? commentList : []);
+      setTopics(Array.isArray(topicData.topics) ? topicData.topics : []);
+    } catch (error) {
+      toast({ title: "Не удалось загрузить очередь модерации", description: error instanceof Error ? error.message : "Попробуйте позже.", variant: "destructive" });
+    }
+  }, [fetchWithToken, toast]);
+
+  useEffect(() => { loadQueue(); }, [loadQueue]);
+
+  const removeComment = async (id: number) => {
+    try {
+      await fetchWithToken(`/api/admin/comments/${id}`, { method: "DELETE" });
+      setComments(current => current.filter(item => item.id !== id));
+      toast({ title: "Комментарий удалён" });
+    } catch (error) {
+      toast({ title: "Не удалось удалить комментарий", description: error instanceof Error ? error.message : "Попробуйте позже.", variant: "destructive" });
+    }
+  };
+
+  const removeTopic = async (id: number) => {
+    try {
+      await fetchWithToken(`/api/forum/topics/${id}`, { method: "DELETE" });
+      setTopics(current => current.filter(item => item.id !== id));
+      toast({ title: "Тема форума удалена" });
+    } catch (error) {
+      toast({ title: "Не удалось удалить тему", description: error instanceof Error ? error.message : "Попробуйте позже.", variant: "destructive" });
+    }
+  };
+
+  return (
+    <div className="grid gap-8 p-6 md:p-8 lg:grid-cols-2">
+      <section>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div><h2 className="text-xl font-black">Комментарии</h2><p className="mt-1 text-sm text-muted-foreground">Последние 50 комментариев</p></div>
+          <Button variant="outline" size="sm" onClick={loadQueue} disabled={isLoading}>Обновить</Button>
+        </div>
+        {comments.length === 0 ? <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">Очередь комментариев пуста.</p> : (
+          <div className="space-y-3">
+            {comments.map(comment => (
+              <article key={comment.id} className="rounded-xl border p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0"><p className="font-bold">{comment.displayName || comment.username || "Пользователь"}</p><p className="text-xs text-muted-foreground">{comment.postTitle || `Публикация #${comment.postId}`} · {formatDate(comment.createdAt)}</p></div>
+                  <Button variant="ghost" size="icon" aria-label="Удалить комментарий" onClick={() => removeComment(comment.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                </div>
+                <p className="mt-3 whitespace-pre-wrap break-words text-sm">{comment.content}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+      <section>
+        <div className="mb-4"><h2 className="text-xl font-black">Темы форума</h2><p className="mt-1 text-sm text-muted-foreground">Удаление темы также удаляет ответы.</p></div>
+        {topics.length === 0 ? <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">Тем форума пока нет.</p> : (
+          <div className="space-y-2">
+            {topics.map(topic => (
+              <div key={topic.id} className="flex items-center gap-3 rounded-xl border p-4">
+                <div className="min-w-0 flex-1"><p className="truncate font-bold">{topic.title}</p><p className="text-xs text-muted-foreground">{topic.category} · {topic.authorName} · {topic.replyCount || 0} ответов</p></div>
+                <Button variant="ghost" size="icon" aria-label="Удалить тему" onClick={() => removeTopic(topic.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -1160,7 +1256,7 @@ function TelegramTab() {
     try {
       const res = await fetchWithToken<{synced: number, errors: number}>('/api/telegram/sync', {
         method: "POST",
-        body: JSON.stringify({ adminToken: localStorage.getItem("ftctv_admin_token"), limit: 10 })
+        body: JSON.stringify({ limit: 10 })
       });
       toast({ title: "Синхронизация завершена", description: `Загружено постов: ${res.synced}` });
       refetch();
@@ -1205,8 +1301,16 @@ function TelegramTab() {
 }
 
 function SettingsTab() {
-  const { data: settings, refetch } = useGetSettings({ query: { queryKey: ["settings"] } });
   const { fetchWithToken, isLoading } = useAdminFetch();
+  const [settings, setSettings] = useState<any>(null);
+  const refetch = useCallback(async () => {
+    try {
+      setSettings(await fetchWithToken<any>("/api/settings"));
+    } catch (error) {
+      console.error("Failed to load admin settings", error);
+    }
+  }, [fetchWithToken]);
+  useEffect(() => { void refetch(); }, [refetch]);
   const { toast } = useToast();
 
   const [form, setForm] = useState({
@@ -1385,8 +1489,8 @@ function SettingsTab() {
 
 function MaintenanceTab() {
   const { data: status, refetch } = useGetMaintenanceStatus({ query: { queryKey: ["maintenance_admin"] } });
-  const startMutation = useStartMaintenance();
-  const stopMutation = useStopMaintenance();
+  const { fetchWithToken } = useAdminFetch();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
   const [endsAtDate, setEndsAtDate] = useState("");
@@ -1401,22 +1505,31 @@ function MaintenanceTab() {
     }
     const endsAt = new Date(`${endsAtDate}T${endsAtTime}:00`).toISOString();
     try {
-      await startMutation.mutateAsync({ data: { endsAt, message: message || null } });
+      setIsSubmitting(true);
+      await fetchWithToken("/api/maintenance/start", {
+        method: "POST",
+        body: JSON.stringify({ endsAt, message: message || null }),
+      });
       toast({ title: "Профилактика запущена" });
       refetch();
     } catch (e: any) {
       toast({ title: "Ошибка", description: e.message, variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleStop = async () => {
     if (!confirm("Завершить профилактику досрочно?")) return;
+    setIsSubmitting(true);
     try {
-      await stopMutation.mutateAsync();
+      await fetchWithToken("/api/maintenance/stop", { method: "POST", body: JSON.stringify({}) });
       toast({ title: "Профилактика завершена" });
       refetch();
     } catch (e: any) {
       toast({ title: "Ошибка", description: e.message, variant: "destructive" });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -1446,8 +1559,8 @@ function MaintenanceTab() {
             )}
             {status?.message && <p className="text-xs text-muted-foreground mt-1 italic">"{status.message}"</p>}
           </div>
-          <Button variant="outline" onClick={handleStop} disabled={stopMutation.isPending} className="border-red-500/40 text-red-600 hover:bg-red-500/10 uppercase font-bold text-xs tracking-wider rounded-full shrink-0">
-            {stopMutation.isPending ? "..." : "Завершить сейчас"}
+          <Button variant="outline" onClick={handleStop} disabled={isSubmitting} className="border-red-500/40 text-red-600 hover:bg-red-500/10 uppercase font-bold text-xs tracking-wider rounded-full shrink-0">
+            {isSubmitting ? "..." : "Завершить сейчас"}
           </Button>
         </div>
       )}
@@ -1476,8 +1589,8 @@ function MaintenanceTab() {
         </div>
 
         <div className="pt-2">
-          <Button type="submit" disabled={startMutation.isPending || isActive} className="uppercase font-bold tracking-wider rounded-full px-8 bg-amber-500 hover:bg-amber-600 text-white border-none">
-            {startMutation.isPending ? "Запуск..." : isActive ? "Уже активна" : "Запустить профилактику"}
+          <Button type="submit" disabled={isSubmitting || isActive} className="uppercase font-bold tracking-wider rounded-full px-8 bg-amber-500 hover:bg-amber-600 text-white border-none">
+            {isSubmitting ? "Запуск..." : isActive ? "Уже активна" : "Запустить профилактику"}
           </Button>
           {isActive && <p className="text-xs text-muted-foreground mt-2">Сначала завершите текущую профилактику</p>}
         </div>
@@ -1886,6 +1999,20 @@ function ArticlesTab() {
     }
   };
 
+  const handleArticleInlineImages = async (files: File[]) => {
+    const uploaded: Array<{ url: string; alt: string }> = [];
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) continue;
+      const res = await articleUpload(file);
+      if (res) {
+        uploaded.push({ url: `/api/storage${res.objectPath}`, alt: file.name.replace(/\\.[^.]+$/, "") });
+      } else {
+        toast({ title: `Не удалось загрузить «${file.name}»`, variant: "destructive" });
+      }
+    }
+    return uploaded;
+  };
+
   const loadArticles = async () => {
     setLoading(true);
     try {
@@ -1993,7 +2120,8 @@ function ArticlesTab() {
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5 block">Обложка / Медиа</label>
+            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5 block">Обложка / превью статьи</label>
+            <p className="text-xs text-muted-foreground mb-2">Это главное изображение карточки. Дополнительные изображения можно вставить прямо в содержание.</p>
             {form.mediaUrl ? (
               <div className="flex items-center gap-3">
                 {(/\.(mp4|webm)/i.test(form.mediaUrl) || /type=video/i.test(form.mediaUrl)) ? (
@@ -2023,6 +2151,7 @@ function ArticlesTab() {
             <RichTextEditor
               value={form.content}
               onChange={(html) => setForm({ ...form, content: html })}
+              onUploadImages={handleArticleInlineImages}
               placeholder="Напишите статью..."
             />
           </div>
@@ -2091,10 +2220,10 @@ function ArticlesTab() {
 
 function UsersTab() {
   const [users, setUsers] = useState<any[]>([]);
+  const [guests, setGuests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [updatingId, setUpdatingId] = useState<number | null>(null);
   const { toast } = useToast();
-  const token = localStorage.getItem("ftctv_admin_token") || "";
+  const token = localStorage.getItem(ADMIN_TOKEN_KEY) || "";
 
   const ROLES = [
     { value: "user", label: "Пользователь" },
@@ -2116,11 +2245,12 @@ function UsersTab() {
     setLoading(true);
     try {
       const res = await fetch("/api/admin/users", {
-        headers: { "x-admin-token": token },
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error("Ошибка загрузки");
       const data = await res.json();
-      setUsers(data);
+      setUsers(Array.isArray(data) ? data : data.users ?? []);
+      setGuests(Array.isArray(data) ? [] : data.guests ?? []);
     } catch {
       toast({ title: "Ошибка", description: "Не удалось загрузить пользователей", variant: "destructive" });
     } finally {
@@ -2131,27 +2261,6 @@ function UsersTab() {
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
-
-  const handleRoleChange = async (userId: number, newRole: string) => {
-    setUpdatingId(userId);
-    try {
-      const res = await fetch(`/api/admin/users/${userId}/role`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "x-admin-token": token,
-        },
-        body: JSON.stringify({ role: newRole }),
-      });
-      if (!res.ok) throw new Error("Ошибка обновления");
-      toast({ title: "Роль обновлена", description: `Роль пользователя успешно изменена на "${ROLES.find(r => r.value === newRole)?.label}"` });
-      fetchUsers();
-    } catch {
-      toast({ title: "Ошибка", description: "Не удалось обновить роль", variant: "destructive" });
-    } finally {
-      setUpdatingId(null);
-    }
-  };
 
   const formatUserDate = (d: string) => {
     try {
@@ -2174,7 +2283,7 @@ function UsersTab() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-black tracking-tight">Пользователи</h2>
-          <p className="text-sm text-muted-foreground mt-1">Зарегистрированных: {users.length}</p>
+          <p className="text-sm text-muted-foreground mt-1">Зарегистрированных: {users.length} · Гостей: {guests.length}. Роли аккаунтов не влияют на доступ к панели.</p>
         </div>
       </div>
 
@@ -2187,7 +2296,7 @@ function UsersTab() {
               <th className="text-left p-3 font-bold uppercase text-xs tracking-wider text-muted-foreground">Email</th>
               <th className="text-left p-3 font-bold uppercase text-xs tracking-wider text-muted-foreground">Роль</th>
               <th className="text-left p-3 font-bold uppercase text-xs tracking-wider text-muted-foreground">Дата регистрации</th>
-              <th className="text-left p-3 font-bold uppercase text-xs tracking-wider text-muted-foreground">Действия</th>
+              <th className="text-left p-3 font-bold uppercase text-xs tracking-wider text-muted-foreground">Доступ к панели</th>
             </tr>
           </thead>
           <tbody>
@@ -2216,23 +2325,42 @@ function UsersTab() {
                   </span>
                 </td>
                 <td className="p-3 text-muted-foreground text-xs">{user.createdAt ? formatUserDate(user.createdAt) : "—"}</td>
-                <td className="p-3">
-                  <select
-                    value={user.role || "user"}
-                    onChange={(e) => handleRoleChange(user.id, e.target.value)}
-                    disabled={updatingId === user.id}
-                    className="text-xs border rounded-lg px-2 py-1.5 bg-background cursor-pointer focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:opacity-50"
-                  >
-                    {ROLES.map((r) => (
-                      <option key={r.value} value={r.value}>{r.label}</option>
-                    ))}
-                  </select>
-                </td>
+                <td className="p-3 text-xs text-muted-foreground">Общий пароль панели</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      <section className="mt-8">
+        <div className="mb-3">
+          <h3 className="text-lg font-bold">Гости сайта</h3>
+          <p className="text-sm text-muted-foreground">Учитываются только после согласия на cookies. IP-адрес в гостевых записях не сохраняется.</p>
+        </div>
+        <div className="overflow-x-auto rounded-xl border">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b bg-muted/50">
+                <th className="text-left p-3 font-bold uppercase text-xs tracking-wider text-muted-foreground">Гость</th>
+                <th className="text-left p-3 font-bold uppercase text-xs tracking-wider text-muted-foreground">Первый визит</th>
+                <th className="text-left p-3 font-bold uppercase text-xs tracking-wider text-muted-foreground">Последний визит</th>
+                <th className="text-left p-3 font-bold uppercase text-xs tracking-wider text-muted-foreground">Последняя страница</th>
+              </tr>
+            </thead>
+            <tbody>
+              {guests.map((guest) => (
+                <tr key={guest.visitorId} className="border-b last:border-b-0 hover:bg-muted/30">
+                  <td className="p-3 font-semibold">{guest.displayName}</td>
+                  <td className="p-3 text-muted-foreground text-xs">{guest.firstSeenAt ? formatUserDate(guest.firstSeenAt) : "—"}</td>
+                  <td className="p-3 text-muted-foreground text-xs">{guest.lastSeenAt ? formatUserDate(guest.lastSeenAt) : "—"}</td>
+                  <td className="p-3 text-muted-foreground text-xs break-all">{guest.lastPath || "—"}</td>
+                </tr>
+              ))}
+              {guests.length === 0 && <tr><td className="p-4 text-center text-muted-foreground" colSpan={4}>Гостей с согласием пока нет.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }
@@ -2392,8 +2520,8 @@ function VideosTab() {
       toast({ title: "Ошибка", description: "Поддерживаются только MP4 и WebM", variant: "destructive" });
       return;
     }
-    if (file.size > 500 * 1024 * 1024) {
-      toast({ title: "Ошибка", description: "Максимальный размер — 500 МБ", variant: "destructive" });
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast({ title: "Ошибка", description: "Максимальный размер — 5 ГБ", variant: "destructive" });
       return;
     }
     setIsUploading(true);
@@ -2401,8 +2529,6 @@ function VideosTab() {
     setUploadingFileSize(file.size);
     setUploadProgress(10);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
       const xhr = new XMLHttpRequest();
       const url = await new Promise<string>((resolve, reject) => {
         xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) setUploadProgress(Math.round((ev.loaded / ev.total) * 90) + 5); };
@@ -2413,8 +2539,11 @@ function VideosTab() {
           } else { reject(new Error("Ошибка загрузки")); }
         };
         xhr.onerror = () => reject(new Error("Сетевая ошибка"));
-        xhr.open("POST", "/api/upload");
-        xhr.send(fd);
+        xhr.open("POST", `/api/upload?name=${encodeURIComponent(file.name)}`);
+        xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+        const authorization = getUploadAuthorization();
+        if (authorization) xhr.setRequestHeader("Authorization", authorization);
+        xhr.send(file);
       });
       setUploadProgress(100);
       if (target === "create") setForm(f => ({ ...f, videoUrl: url }));
@@ -2435,9 +2564,15 @@ function VideosTab() {
     if (!file) return;
     setIsUploading(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const authorization = getUploadAuthorization();
+      const res = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": file.type || "application/octet-stream",
+          ...(authorization ? { Authorization: authorization } : {}),
+        },
+        body: file,
+      });
       if (!res.ok) throw new Error("Ошибка загрузки обложки");
       const data = await res.json();
       if (target === "create") setForm(f => ({ ...f, thumbnailUrl: data.url }));

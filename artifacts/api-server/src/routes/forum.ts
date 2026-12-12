@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { forumTopicsTable, forumRepliesTable, insertForumTopicSchema, insertForumReplySchema } from "@workspace/db/schema";
 import { eq, desc, asc, sql } from "drizzle-orm";
-import { requireAdmin } from "./admin";
+import { requireModerator } from "../lib/role-auth";
 
 const router = Router();
 
@@ -59,14 +59,14 @@ router.post("/forum/topics/:id/replies", async (req, res) => {
   res.status(201).json(reply);
 });
 
-router.delete("/forum/topics/:id", requireAdmin, async (req, res) => {
+router.delete("/forum/topics/:id", requireModerator, async (req, res) => {
   const id = parseInt(req.params.id as string);
   await db.delete(forumRepliesTable).where(eq(forumRepliesTable.topicId, id));
   await db.delete(forumTopicsTable).where(eq(forumTopicsTable.id, id));
   res.json({ message: "Deleted" });
 });
 
-router.delete("/forum/replies/:id", requireAdmin, async (req, res) => {
+router.delete("/forum/replies/:id", requireModerator, async (req, res) => {
   const id = parseInt(req.params.id as string);
   const [reply] = await db.select().from(forumRepliesTable).where(eq(forumRepliesTable.id, id));
   if (reply) {

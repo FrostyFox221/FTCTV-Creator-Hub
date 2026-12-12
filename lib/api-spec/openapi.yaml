@@ -37,6 +37,37 @@ tags:
     description: Object storage upload and serving endpoints.
 
 paths:
+  /admin/login:
+    post:
+      operationId: loginToAdminPanel
+      tags: [admin]
+      summary: Authenticate with the shared admin-panel password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminPanelLoginInput"
+      responses:
+        "200":
+          description: Admin session issued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, token]
+                properties:
+                  success:
+                    type: boolean
+                  token:
+                    type: string
+        "401":
+          description: Incorrect password
+        "429":
+          description: Too many attempts
+        "503":
+          description: Admin password or session secret is not configured
+
   /healthz:
     get:
       operationId: healthCheck
@@ -200,27 +231,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TelegramStatus"
-
-  /admin/login:
-    post:
-      operationId: adminLogin
-      tags: [admin]
-      summary: Admin login
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AdminLoginInput"
-      responses:
-        "200":
-          description: Login success
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AdminAuthResult"
-        "401":
-          description: Invalid credentials
 
   /livestream:
     get:
@@ -848,6 +858,15 @@ paths:
 
 components:
   schemas:
+    AdminPanelLoginInput:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 1
+          format: password
+
     HealthStatus:
       type: object
       required: [status]
@@ -1014,10 +1033,7 @@ components:
 
     TelegramSyncInput:
       type: object
-      required: [adminToken]
       properties:
-        adminToken:
-          type: string
         limit:
           type: integer
           default: 50
@@ -1047,22 +1063,6 @@ components:
           type: string
         autoSyncEnabled:
           type: boolean
-
-    AdminLoginInput:
-      type: object
-      required: [password]
-      properties:
-        password:
-          type: string
-
-    AdminAuthResult:
-      type: object
-      required: [success, token]
-      properties:
-        success:
-          type: boolean
-        token:
-          type: string
 
     MaintenanceStartInput:
       type: object

@@ -7,7 +7,7 @@ import {
   insertGalleryPhotoSchema,
 } from "@workspace/db/schema";
 import { eq, asc, desc } from "drizzle-orm";
-import { requireAdmin } from "./admin";
+import { requireContentEditor } from "../lib/role-auth";
 
 const router = Router();
 
@@ -28,7 +28,7 @@ router.get("/gallery/folders/:id", async (req, res) => {
   res.json({ ...folder, photos });
 });
 
-router.post("/gallery/folders", requireAdmin, async (req, res) => {
+router.post("/gallery/folders", requireContentEditor, async (req, res) => {
   const parsed = insertGalleryFolderSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ message: "Invalid input" }); return; }
   const [{ id: newId }] = await db.insert(galleryFoldersTable).values(parsed.data).$returningId();
@@ -36,7 +36,7 @@ router.post("/gallery/folders", requireAdmin, async (req, res) => {
   res.status(201).json(item);
 });
 
-router.put("/gallery/folders/:id", requireAdmin, async (req, res) => {
+router.put("/gallery/folders/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id as string);
   const parsed = insertGalleryFolderSchema.partial().safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ message: "Invalid input" }); return; }
@@ -46,7 +46,7 @@ router.put("/gallery/folders/:id", requireAdmin, async (req, res) => {
   res.json(item);
 });
 
-router.delete("/gallery/folders/:id", requireAdmin, async (req, res) => {
+router.delete("/gallery/folders/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id as string);
   await db.delete(galleryPhotosTable).where(eq(galleryPhotosTable.folderId, id));
   await db.delete(galleryFoldersTable).where(eq(galleryFoldersTable.id, id));
@@ -55,7 +55,7 @@ router.delete("/gallery/folders/:id", requireAdmin, async (req, res) => {
 
 // === Photos ===
 
-router.post("/gallery/photos", requireAdmin, async (req, res) => {
+router.post("/gallery/photos", requireContentEditor, async (req, res) => {
   const parsed = insertGalleryPhotoSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ message: "Invalid input" }); return; }
   const [{ id: newId }] = await db.insert(galleryPhotosTable).values(parsed.data).$returningId();
@@ -63,7 +63,7 @@ router.post("/gallery/photos", requireAdmin, async (req, res) => {
   res.status(201).json(item);
 });
 
-router.put("/gallery/photos/:id", requireAdmin, async (req, res) => {
+router.put("/gallery/photos/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id as string);
   const parsed = insertGalleryPhotoSchema.partial().safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ message: "Invalid input" }); return; }
@@ -73,7 +73,7 @@ router.put("/gallery/photos/:id", requireAdmin, async (req, res) => {
   res.json(item);
 });
 
-router.delete("/gallery/photos/:id", requireAdmin, async (req, res) => {
+router.delete("/gallery/photos/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id as string);
   await db.delete(galleryPhotosTable).where(eq(galleryPhotosTable.id, id));
   res.json({ message: "Deleted" });

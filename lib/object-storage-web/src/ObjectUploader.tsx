@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { MAX_UPLOAD_BYTES } from "./limits";
 import type { ReactNode } from "react";
 import Uppy from "@uppy/core";
 import type { UppyFile, UploadResult } from "@uppy/core";
@@ -60,7 +61,7 @@ interface ObjectUploaderProps {
  */
 export function ObjectUploader({
   maxNumberOfFiles = 1,
-  maxFileSize = 10485760, // 10MB default
+  maxFileSize = MAX_UPLOAD_BYTES, // 5GB default
   onGetUploadParameters,
   onComplete,
   buttonClassName,

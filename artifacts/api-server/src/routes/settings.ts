@@ -3,17 +3,9 @@ import { db } from "@workspace/db";
 import { settingsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { UpdateSettingsBody } from "@workspace/api-zod";
+import { requireSiteManager } from "../lib/role-auth";
 
 const router = Router();
-
-const ADMIN_TOKEN = "Ftc!_9AdMin#2026_xZq";
-
-function verifyAdmin(req: any): boolean {
-  const auth = req.headers["x-admin-token"] || req.headers["authorization"];
-  if (!auth) return false;
-  const token = typeof auth === "string" && auth.startsWith("Bearer ") ? auth.slice(7) : auth;
-  return token === ADMIN_TOKEN;
-}
 
 async function ensureSettings() {
   const existing = await db.select().from(settingsTable).limit(1);
@@ -21,8 +13,8 @@ async function ensureSettings() {
     const [{ id: newId }] = await db.insert(settingsTable).values({
       siteName: "FTCTV.Online",
       telegramChannel: "@ftctv.itv",
-      telegramBotToken: "8797996336:AAHV9B4xUfQczTKF9TctQJ5lvwOUeFu4r0M",
-      footerText: "FTC CREATE PRODUCTION 2026. Все права защищены.",
+      telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || null,
+      footerText: `FTC MEDIA 2025–${new Date().getFullYear()}. Все права защищены.`,
       contactEmail: "ftcmedia@mail.com",
       autoSyncEnabled: true,
       syncIntervalMinutes: 5,
@@ -33,7 +25,7 @@ async function ensureSettings() {
   return existing[0];
 }
 
-router.get("/settings", async (req, res) => {
+router.get("/settings", requireSiteManager, async (req, res) => {
   try {
     const cfg = await ensureSettings();
     res.json({
@@ -41,7 +33,7 @@ router.get("/settings", async (req, res) => {
       siteName: cfg.siteName,
       logoUrl: cfg.logoUrl ?? null,
       telegramChannel: cfg.telegramChannel,
-      telegramBotToken: cfg.telegramBotToken ?? null,
+      telegramBotToken: res.locals.staff?.role === "owner" ? cfg.telegramBotToken ?? null : null,
       footerText: cfg.footerText,
       contactEmail: cfg.contactEmail,
       autoSyncEnabled: cfg.autoSyncEnabled,
@@ -58,10 +50,13 @@ router.get("/settings", async (req, res) => {
   }
 });
 
-router.put("/settings", async (req, res) => {
-  if (!verifyAdmin(req)) { res.status(401).json({ error: "Unauthorized" }); return; }
+router.put("/settings", requireSiteManager, async (req, res) => {
   try {
     const body = UpdateSettingsBody.parse(req.body);
+    if (res.locals.staff?.role !== "owner" && Object.prototype.hasOwnProperty.call(req.body ?? {}, "telegramBotToken")) {
+      res.status(403).json({ error: "Только владелец может менять секретные настройки." });
+      return;
+    }
     const cfg = await ensureSettings();
     await db.update(settingsTable)
       .set(body)
@@ -72,7 +67,7 @@ router.put("/settings", async (req, res) => {
       siteName: updated.siteName,
       logoUrl: updated.logoUrl ?? null,
       telegramChannel: updated.telegramChannel,
-      telegramBotToken: updated.telegramBotToken ?? null,
+      telegramBotToken: res.locals.staff?.role === "owner" ? updated.telegramBotToken ?? null : null,
       footerText: updated.footerText,
       contactEmail: updated.contactEmail,
       autoSyncEnabled: updated.autoSyncEnabled,

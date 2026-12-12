@@ -1,11 +1,14 @@
 import { useEditor, EditorContent } from "@tiptap/react";
+import { Node, mergeAttributes } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import { Table, TableRow, TableCell, TableHeader } from "@tiptap/extension-table";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bold,
   Italic,
+  ImagePlus,
+  Loader2,
   Underline as UnderlineIcon,
   Heading2,
   Heading3,
@@ -21,16 +24,38 @@ import {
 interface RichTextEditorProps {
   value: string;
   onChange: (html: string) => void;
+  onUploadImages: (files: File[]) => Promise<Array<{ url: string; alt: string }>>;
   placeholder?: string;
 }
+
+const ArticleImage = Node.create({
+  name: "articleImage",
+  group: "block",
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return {
+      src: { default: null },
+      alt: { default: "" },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "img[src]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["img", mergeAttributes(HTMLAttributes)];
+  },
+});
 
 function ToolbarButton({
   active,
   onClick,
   children,
   title,
+  disabled = false,
 }: {
   active?: boolean;
+  disabled?: boolean;
   onClick: () => void;
   children: React.ReactNode;
   title: string;
@@ -40,7 +65,9 @@ function ToolbarButton({
       type="button"
       onClick={onClick}
       title={title}
-      className={`p-1.5 rounded transition-colors ${
+      aria-label={title}
+      disabled={disabled}
+      className={`p-1.5 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
         active
           ? "bg-primary text-primary-foreground"
           : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -51,7 +78,9 @@ function ToolbarButton({
   );
 }
 
-export default function RichTextEditor({ value, onChange, placeholder }: RichTextEditorProps) {
+export default function RichTextEditor({ value, onChange, onUploadImages, placeholder }: RichTextEditorProps) {
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingImages, setUploadingImages] = useState(false);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -62,12 +91,13 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
       TableRow,
       TableCell,
       TableHeader,
+      ArticleImage,
     ],
     content: value || "",
     editorProps: {
       attributes: {
         class:
-          "prose prose-sm dark:prose-invert max-w-none min-h-[200px] px-4 py-3 focus:outline-none text-foreground/90 [&_table]:border-collapse [&_table]:w-full [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-border [&_th]:px-2 [&_th]:py-1 [&_th]:bg-muted [&_th]:font-semibold",
+          "prose prose-sm dark:prose-invert max-w-none min-h-[200px] px-4 py-3 focus:outline-none text-foreground/90 [&_table]:border-collapse [&_table]:w-full [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-border [&_th]:px-2 [&_th]:py-1 [&_th]:bg-muted [&_th]:font-semibold [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-4",
       },
     },
     onUpdate: ({ editor: e }) => {
@@ -75,6 +105,24 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
       onChange(html === "<p></p>" ? "" : html);
     },
   });
+
+  const handleImageSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (!files.length || !editor) return;
+    setUploadingImages(true);
+    try {
+      const images = await onUploadImages(files);
+      if (!images.length) return;
+      const content = images.flatMap((image) => [
+        { type: "articleImage", attrs: { src: image.url, alt: image.alt } },
+        { type: "paragraph" },
+      ]);
+      editor.chain().focus().insertContent(content).run();
+    } finally {
+      setUploadingImages(false);
+    }
+  };
 
   useEffect(() => {
     if (editor && !value && editor.getHTML() !== "<p></p>") {
@@ -145,6 +193,22 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
         >
           <ListOrdered className={iconSize} />
         </ToolbarButton>
+        <ToolbarButton
+          disabled={uploadingImages}
+          onClick={() => imageInputRef.current?.click()}
+          title="Загрузить изображения в текст — можно выбрать несколько"
+        >
+          {uploadingImages ? <Loader2 className={`${iconSize} animate-spin`} /> : <ImagePlus className={iconSize} />}
+        </ToolbarButton>
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={handleImageSelection}
+        />
+        {uploadingImages && <span className="px-1 text-[10px] text-muted-foreground" role="status">Загрузка изображений…</span>}
 
         <div className="w-px h-5 bg-border mx-1" />
 
@@ -152,10 +216,20 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
           onClick={() =>
             editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
           }
-          title="Вставить таблицу"
+          title="Вставить таблицу 3 × 3 с заголовком"
         >
           <TableIcon className={iconSize} />
         </ToolbarButton>
+        {editor.isActive("table") && (
+          <>
+            <ToolbarButton onClick={() => editor.chain().focus().addRowAfter().run()} title="Добавить строку ниже">
+              <span className="px-1 text-[10px] font-bold">+ Строка</span>
+            </ToolbarButton>
+            <ToolbarButton onClick={() => editor.chain().focus().addColumnAfter().run()} title="Добавить столбец справа">
+              <span className="px-1 text-[10px] font-bold">+ Столбец</span>
+            </ToolbarButton>
+          </>
+        )}
         <ToolbarButton
           onClick={() => editor.chain().focus().deleteTable().run()}
           title="Удалить таблицу"

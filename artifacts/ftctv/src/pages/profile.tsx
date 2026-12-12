@@ -4,11 +4,28 @@ import { useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Camera, User, CalendarDays, MessageSquare, FileText, LogOut, Pen, Shield, Mail } from "lucide-react";
+import { Camera, User, CalendarDays, MessageSquare, FileText, LogOut, Pen, Shield, Mail, Bookmark, BookmarkX, ExternalLink, Plus, StickyNote, Trash2, X, Check } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { MAX_UPLOAD_BYTES } from "@workspace/object-storage-web/limits";
 
 interface UserStats {
   commentsCount: number;
   articlesCount: number;
+}
+
+interface PersonalNote {
+  id: number;
+  title: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface SavedMaterial {
+  id: number;
+  title: string;
+  url: string;
+  savedAt: string;
 }
 
 export default function ProfilePage() {
@@ -24,6 +41,14 @@ export default function ProfilePage() {
   const [uploading, setUploading] = useState(false);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [editing, setEditing] = useState(false);
+  const [notes, setNotes] = useState<PersonalNote[]>([]);
+  const [savedMaterials, setSavedMaterials] = useState<SavedMaterial[]>([]);
+  const [noteTitle, setNoteTitle] = useState("");
+  const [noteContent, setNoteContent] = useState("");
+  const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
+  const [editNoteTitle, setEditNoteTitle] = useState("");
+  const [editNoteContent, setEditNoteContent] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
 
   useEffect(() => {
     if (!isLoggedIn) { navigate("/login"); return; }
@@ -50,18 +75,120 @@ export default function ProfilePage() {
       .catch(() => {});
   }, [isLoggedIn]);
 
+  useEffect(() => {
+    if (!session?.token) return;
+    let active = true;
+    const headers = { Authorization: `Bearer ${session.token}` };
+    Promise.all([
+      fetch("/api/account/notes", { headers }).then(async (response) => {
+        if (!response.ok) throw new Error("notes");
+        return response.json();
+      }),
+      fetch("/api/account/saved", { headers }).then(async (response) => {
+        if (!response.ok) throw new Error("saved");
+        return response.json();
+      }),
+    ]).then(([loadedNotes, loadedSaved]) => {
+      if (!active) return;
+      setNotes(Array.isArray(loadedNotes) ? loadedNotes : []);
+      setSavedMaterials(Array.isArray(loadedSaved) ? loadedSaved : []);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [session?.token]);
+
+  const handleCreateNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session || !noteContent.trim()) return;
+    setSavingNote(true);
+    try {
+      const res = await fetch("/api/account/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
+        body: JSON.stringify({ title: noteTitle, content: noteContent }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Не удалось сохранить заметку.");
+      setNotes(current => [data, ...current]);
+      setNoteTitle("");
+      setNoteContent("");
+      toast({ title: "Заметка сохранена" });
+    } catch (err) {
+      toast({ title: "Ошибка", description: err instanceof Error ? err.message : "Попробуйте ещё раз.", variant: "destructive" });
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const handleUpdateNote = async (id: number) => {
+    if (!session || !editNoteContent.trim()) return;
+    setSavingNote(true);
+    try {
+      const res = await fetch(`/api/account/notes/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
+        body: JSON.stringify({ title: editNoteTitle, content: editNoteContent }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Не удалось обновить заметку.");
+      setNotes(current => current.map(note => note.id === id ? data : note));
+      setEditingNoteId(null);
+      toast({ title: "Изменения сохранены" });
+    } catch (err) {
+      toast({ title: "Ошибка", description: err instanceof Error ? err.message : "Попробуйте ещё раз.", variant: "destructive" });
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const handleDeleteNote = async (id: number) => {
+    if (!session) return;
+    try {
+      const res = await fetch(`/api/account/notes/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${session.token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Не удалось удалить заметку.");
+      setNotes(current => current.filter(note => note.id !== id));
+      toast({ title: "Заметка удалена" });
+    } catch (err) {
+      toast({ title: "Ошибка", description: err instanceof Error ? err.message : "Попробуйте ещё раз.", variant: "destructive" });
+    }
+  };
+
+  const handleRemoveSaved = async (id: number) => {
+    if (!session) return;
+    try {
+      const res = await fetch(`/api/account/saved/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${session.token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Не удалось удалить материал.");
+      setSavedMaterials(current => current.filter(item => item.id !== id));
+      toast({ title: "Материал удалён из сохранённого" });
+    } catch (err) {
+      toast({ title: "Ошибка", description: err instanceof Error ? err.message : "Попробуйте ещё раз.", variant: "destructive" });
+    }
+  };
+
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast({ title: "Ошибка", description: "Макс. размер файла: 5 МБ", variant: "destructive" });
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast({ title: "Ошибка", description: "Максимальный размер файла — 5 ГБ", variant: "destructive" });
       return;
     }
     setUploading(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const res = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": file.type || "application/octet-stream",
+          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        },
+        body: file,
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Ошибка загрузки");
       setAvatarUrl(data.url);
@@ -204,6 +331,111 @@ export default function ProfilePage() {
           <div className="text-xs text-muted-foreground mt-1">Статей</div>
         </div>
       </div>
+
+      {/* Personal notes */}
+      <section className="bg-card border rounded-2xl p-6 sm:p-8 shadow-sm mb-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+          <div>
+            <h3 className="text-lg font-bold flex items-center gap-2"><StickyNote className="w-5 h-5 text-primary" /> Мои заметки</h3>
+            <p className="text-sm text-muted-foreground mt-1">Личное пространство — заметки видны только вам.</p>
+          </div>
+          <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{notes.length} {notes.length === 1 ? "заметка" : "заметок"}</span>
+        </div>
+
+        <form onSubmit={handleCreateNote} className="rounded-2xl border border-border/70 bg-muted/30 p-4 sm:p-5 space-y-3">
+          <Input
+            value={noteTitle}
+            onChange={e => setNoteTitle(e.target.value)}
+            placeholder="Название заметки (необязательно)"
+            maxLength={160}
+            aria-label="Название заметки"
+          />
+          <Textarea
+            value={noteContent}
+            onChange={e => setNoteContent(e.target.value)}
+            placeholder="Запишите мысль, идею или напоминание…"
+            rows={4}
+            maxLength={20000}
+            required
+            aria-label="Текст заметки"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-muted-foreground">{noteContent.length.toLocaleString("ru-RU")} / 20 000</span>
+            <Button type="submit" disabled={savingNote || !noteContent.trim()} className="gap-2">
+              <Plus className="h-4 w-4" /> {savingNote ? "Сохраняю…" : "Добавить заметку"}
+            </Button>
+          </div>
+        </form>
+
+        <div className="mt-4 space-y-3">
+          {notes.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              Пока заметок нет. Добавьте первую — она будет привязана к вашему аккаунту.
+            </div>
+          ) : notes.map(note => (
+            <article key={note.id} className="rounded-xl border border-border/70 p-4 sm:p-5">
+              {editingNoteId === note.id ? (
+                <div className="space-y-3">
+                  <Input value={editNoteTitle} onChange={e => setEditNoteTitle(e.target.value)} maxLength={160} aria-label="Название заметки" />
+                  <Textarea value={editNoteContent} onChange={e => setEditNoteContent(e.target.value)} rows={4} maxLength={20000} aria-label="Текст заметки" />
+                  <div className="flex gap-2 justify-end">
+                    <Button type="button" variant="outline" size="sm" onClick={() => setEditingNoteId(null)}><X className="w-4 h-4 mr-1" /> Отмена</Button>
+                    <Button type="button" size="sm" disabled={savingNote || !editNoteContent.trim()} onClick={() => handleUpdateNote(note.id)}><Check className="w-4 h-4 mr-1" /> Сохранить</Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h4 className="font-bold break-words">{note.title}</h4>
+                      <p className="mt-1 text-xs text-muted-foreground">Обновлено {formatDate(note.updatedAt)}</p>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <Button type="button" variant="ghost" size="icon" aria-label="Редактировать заметку" onClick={() => { setEditingNoteId(note.id); setEditNoteTitle(note.title); setEditNoteContent(note.content); }}><Pen className="h-4 w-4" /></Button>
+                      <Button type="button" variant="ghost" size="icon" aria-label="Удалить заметку" onClick={() => handleDeleteNote(note.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    </div>
+                  </div>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-foreground/85">{note.content}</p>
+                </>
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Saved materials */}
+      <section className="bg-card border rounded-2xl p-6 sm:p-8 shadow-sm mb-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+          <div>
+            <h3 className="text-lg font-bold flex items-center gap-2"><Bookmark className="w-5 h-5 text-primary" /> Сохранённое</h3>
+            <p className="text-sm text-muted-foreground mt-1">Сохраняйте интересные страницы сайта кнопкой «Сохранить».</p>
+          </div>
+          <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{savedMaterials.length} материалов</span>
+        </div>
+        {savedMaterials.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border p-6 text-center">
+            <BookmarkX className="mx-auto h-6 w-6 text-muted-foreground" />
+            <p className="mt-2 text-sm text-muted-foreground">Сохранённых материалов пока нет.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Откройте любую страницу FTCTV и нажмите плавающую кнопку «Сохранить».</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {savedMaterials.map(item => (
+              <div key={item.id} className="flex items-center gap-3 rounded-xl border border-border/70 p-3 sm:p-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Bookmark className="h-5 w-5" /></div>
+                <a href={item.url} className="min-w-0 flex-1 group" title={item.title}>
+                  <span className="block truncate font-semibold group-hover:text-primary">{item.title}</span>
+                  <span className="mt-1 block truncate text-xs text-muted-foreground">{item.url} · {formatDate(item.savedAt)}</span>
+                </a>
+                <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <Button type="button" variant="ghost" size="icon" aria-label="Убрать из сохранённого" onClick={() => handleRemoveSaved(item.id)}>
+                  <Trash2 className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Settings Card */}
       <div className="bg-card border rounded-2xl p-6 sm:p-8 shadow-sm mb-6">

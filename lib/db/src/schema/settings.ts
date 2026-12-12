@@ -8,7 +8,7 @@ export const settingsTable = mysqlTable("site_settings", {
   logoUrl: text("logo_url"),
   telegramChannel: text("telegram_channel").notNull().default(""),
   telegramBotToken: text("telegram_bot_token"),
-  footerText: text("footer_text").notNull().default("FTC CREATE PRODUCTION 2026. Все права защищены."),
+  footerText: text("footer_text").notNull().default("FTC MEDIA 2025–2026. Все права защищены."),
   contactEmail: text("contact_email").notNull().default("ftcmedia@mail.com"),
   autoSyncEnabled: boolean("auto_sync_enabled").notNull().default(true),
   syncIntervalMinutes: int("sync_interval_minutes").notNull().default(5),

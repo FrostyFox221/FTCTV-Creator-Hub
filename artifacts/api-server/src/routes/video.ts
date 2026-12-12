@@ -9,7 +9,7 @@ import {
   insertVideoPlaylistItemSchema,
 } from "@workspace/db/schema";
 import { eq, asc, desc } from "drizzle-orm";
-import { requireAdmin } from "./admin";
+import { requireContentEditor } from "../lib/role-auth";
 
 const router = Router();
 
@@ -27,7 +27,7 @@ router.get("/videos/:id", async (req, res) => {
   res.json(item);
 });
 
-router.post("/videos", requireAdmin, async (req, res) => {
+router.post("/videos", requireContentEditor, async (req, res) => {
   const parsed = insertVideoSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ message: "Invalid input" }); return; }
   const [{ id: newId }] = await db.insert(videosTable).values(parsed.data).$returningId();
@@ -35,7 +35,7 @@ router.post("/videos", requireAdmin, async (req, res) => {
   res.status(201).json(item);
 });
 
-router.put("/videos/:id", requireAdmin, async (req, res) => {
+router.put("/videos/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id as string);
   const parsed = insertVideoSchema.partial().safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ message: "Invalid input" }); return; }
@@ -45,7 +45,7 @@ router.put("/videos/:id", requireAdmin, async (req, res) => {
   res.json(item);
 });
 
-router.delete("/videos/:id", requireAdmin, async (req, res) => {
+router.delete("/videos/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id as string);
   await db.delete(videoPlaylistItemsTable).where(eq(videoPlaylistItemsTable.videoId, id));
   await db.delete(videosTable).where(eq(videosTable.id, id));
@@ -80,7 +80,7 @@ router.get("/video-playlists/:id", async (req, res) => {
   res.json({ ...playlist, videos: items });
 });
 
-router.post("/video-playlists", requireAdmin, async (req, res) => {
+router.post("/video-playlists", requireContentEditor, async (req, res) => {
   const parsed = insertVideoPlaylistSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ message: "Invalid input" }); return; }
   const [{ id: newId }] = await db.insert(videoPlaylistsTable).values(parsed.data).$returningId();
@@ -88,7 +88,7 @@ router.post("/video-playlists", requireAdmin, async (req, res) => {
   res.status(201).json(item);
 });
 
-router.put("/video-playlists/:id", requireAdmin, async (req, res) => {
+router.put("/video-playlists/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id as string);
   const parsed = insertVideoPlaylistSchema.partial().safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ message: "Invalid input" }); return; }
@@ -98,7 +98,7 @@ router.put("/video-playlists/:id", requireAdmin, async (req, res) => {
   res.json(item);
 });
 
-router.delete("/video-playlists/:id", requireAdmin, async (req, res) => {
+router.delete("/video-playlists/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id as string);
   await db.delete(videoPlaylistItemsTable).where(eq(videoPlaylistItemsTable.playlistId, id));
   await db.delete(videoPlaylistsTable).where(eq(videoPlaylistsTable.id, id));
@@ -107,7 +107,7 @@ router.delete("/video-playlists/:id", requireAdmin, async (req, res) => {
 
 // === Playlist Items ===
 
-router.post("/video-playlist-items", requireAdmin, async (req, res) => {
+router.post("/video-playlist-items", requireContentEditor, async (req, res) => {
   const parsed = insertVideoPlaylistItemSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ message: "Invalid input" }); return; }
   const [{ id: newId }] = await db.insert(videoPlaylistItemsTable).values(parsed.data).$returningId();
@@ -115,7 +115,7 @@ router.post("/video-playlist-items", requireAdmin, async (req, res) => {
   res.status(201).json(item);
 });
 
-router.delete("/video-playlist-items/:id", requireAdmin, async (req, res) => {
+router.delete("/video-playlist-items/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id as string);
   await db.delete(videoPlaylistItemsTable).where(eq(videoPlaylistItemsTable.id, id));
   res.json({ message: "Deleted" });
@@ -124,7 +124,7 @@ router.delete("/video-playlist-items/:id", requireAdmin, async (req, res) => {
 
 // === Reorder Playlist Items ===
 
-router.put("/video-playlists/:id/reorder", requireAdmin, async (req, res) => {
+router.put("/video-playlists/:id/reorder", requireContentEditor, async (req, res) => {
   const playlistId = parseInt(req.params.id as string);
   const { itemIds } = req.body as { itemIds: number[] };
   if (!Array.isArray(itemIds) || itemIds.length === 0) {

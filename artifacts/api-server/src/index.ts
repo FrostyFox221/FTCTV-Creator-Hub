@@ -17,7 +17,7 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, (err) => {
+const server = app.listen(port, (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
     process.exit(1);
@@ -33,3 +33,6 @@ app.listen(port, (err) => {
   startTelegramConsole();
   logger.info("Telegram monitoring console started");
 });
+
+// Large uploads over slower connections may take longer than Node's default 5-minute deadline.
+server.requestTimeout = 6 * 60 * 60 * 1000;

@@ -10,7 +10,7 @@
 - `pnpm run build` — сборка всех пакетов
 - `pnpm --filter @workspace/api-spec run codegen` — перегенерировать API хуки и Zod схемы
 - `pnpm --filter @workspace/db run push` — применить изменения схемы БД
-- Required env: `DATABASE_URL` — строка подключения к Postgres
+- Required env: `DATABASE_URL` — строка подключения к MySQL; `AUTH_TOKEN_SECRET` — случайный секрет сессий не короче 32 символов; `ADMIN_PANEL_PASSWORD` — общий пароль панели (не короче 12 символов); `TELEGRAM_BOT_TOKEN` — при использовании Telegram
 
 ## Stack
 
@@ -18,7 +18,7 @@
 - Frontend: React + Vite, Tailwind CSS, Framer Motion, wouter
 - Font: Unbounded (Google Fonts)
 - API: Express 5
-- DB: PostgreSQL + Drizzle ORM
+- DB: MySQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (из OpenAPI spec)
 - Build: esbuild (CJS bundle)
@@ -32,11 +32,11 @@
 
 ## Architecture decisions
 
-- Telegram Bot Token зашит в бэкенд (`8797996336:AAHV9B4xUfQczTKF9TctQJ5lvwOUeFu4r0M`), настраивается через Admin панель
-- Пароль администратора: `Ftc!_9AdMin#2026_xZq` — хранится на сервере, токен возвращается клиенту и сохраняется в localStorage
-- Автосинхронизация с Telegram: каждые 5 минут через getUpdates API
-- Тёмная тема автоматически 22:00–06:00 по локальному времени пользователя
-- Техобслуживание: каждое 18-е число месяца с 00:00 до 06:00 UTC+7
+- User sessions are signed on the server; configure `AUTH_TOKEN_SECRET` as a runtime secret.
+- Uploads accept files up to 5 GiB and stream them to local disk. Production hosting/proxy must allow request bodies of that size, and the `uploads/` volume must have sufficient persistent free space.
+- Admin panel uses a shared password (`ADMIN_PANEL_PASSWORD`) and signed 30-day admin sessions. Every authenticated panel session has identical access; account roles do not grant different panel permissions.
+- Never store credentials or API tokens in tracked files; rotate any credentials that were previously committed.
+- Personal notes and saved materials are scoped to the authenticated user and stored in the database.
 
 ## Product
 
@@ -53,7 +53,7 @@
 - Без эмодзи в UI и в постах
 - Тема поста выделяется жирным
 - Логотип: /logo.png, высота ~44px в хедере
-- Футер: "FTC CREATE PRODUCTION 2026. Все права защищены." + ftcmedia@mail.com
+- Футер: "FTC MEDIA 2025–2026. Все права защищены." + ftcmedia@mail.com
 
 ## Gotchas
 

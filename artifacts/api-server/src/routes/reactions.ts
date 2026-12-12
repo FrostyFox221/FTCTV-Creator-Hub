@@ -3,25 +3,17 @@ import { db } from "@workspace/db";
 import { reactionsTable, usersTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 
+import { getAuthenticatedUser } from "../lib/user-auth";
+
 const router = Router();
 
-function getUserFromToken(req: any): { username: string; displayName: string } | null {
-  const auth = req.headers.authorization;
-  if (!auth || !auth.startsWith("Bearer ")) return null;
-  try {
-    const payload = JSON.parse(Buffer.from(auth.slice(7), "base64url").toString());
-    return { username: payload.username, displayName: payload.displayName };
-  } catch {
-    return null;
-  }
-}
 
 // Get reactions count for a post + whether current user reacted
 router.get("/posts/:postId/reactions", async (req, res) => {
   const postId = parseInt(req.params.postId);
   if (isNaN(postId)) { res.status(400).json({ message: "Invalid postId" }); return; }
 
-  const tokenUser = getUserFromToken(req);
+  const tokenUser = getAuthenticatedUser(req);
   let userReacted = false;
 
   const [countResult] = await db
@@ -43,7 +35,7 @@ router.get("/posts/:postId/reactions", async (req, res) => {
 
 // Toggle reaction (like/unlike)
 router.post("/posts/:postId/reactions", async (req, res) => {
-  const tokenUser = getUserFromToken(req);
+  const tokenUser = getAuthenticatedUser(req);
   if (!tokenUser) { res.status(401).json({ message: "Unauthorized" }); return; }
 
   const postId = parseInt(req.params.postId);

@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { afishaEventsTable } from "@workspace/db/schema";
 import { eq, and, gte, like, sql, desc, count } from "drizzle-orm";
-import { requireAdmin } from "./admin";
+import { requireContentEditor } from "../lib/role-auth";
 
 const router = Router();
 
@@ -163,7 +163,7 @@ router.get("/afisha/events/:id", async (req: Request, res: Response) => {
 });
 
 /* ─── Admin: GET /afisha/admin/events — all events including unpublished, past ─── */
-router.get("/afisha/admin/events", requireAdmin, async (req: Request, res: Response) => {
+router.get("/afisha/admin/events", requireContentEditor, async (req: Request, res: Response) => {
   try {
     const city = (req.query.city as string) || "";
     const conditions: any[] = [];
@@ -184,7 +184,7 @@ router.get("/afisha/admin/events", requireAdmin, async (req: Request, res: Respo
 });
 
 /* ─── Admin: POST /afisha/admin/events — create event ─── */
-router.post("/afisha/admin/events", requireAdmin, async (req: Request, res: Response) => {
+router.post("/afisha/admin/events", requireContentEditor, async (req: Request, res: Response) => {
   try {
     const body = req.body;
     const [result] = await db.insert(afishaEventsTable).values({
@@ -212,7 +212,7 @@ router.post("/afisha/admin/events", requireAdmin, async (req: Request, res: Resp
 });
 
 /* ─── Admin: PUT /afisha/admin/events/:id — update event ─── */
-router.put("/afisha/admin/events/:id", requireAdmin, async (req: Request, res: Response) => {
+router.put("/afisha/admin/events/:id", requireContentEditor, async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id as string);
     const body = req.body;
@@ -242,7 +242,7 @@ router.put("/afisha/admin/events/:id", requireAdmin, async (req: Request, res: R
 });
 
 /* ─── Admin: DELETE /afisha/admin/events/:id ─── */
-router.delete("/afisha/admin/events/:id", requireAdmin, async (req: Request, res: Response) => {
+router.delete("/afisha/admin/events/:id", requireContentEditor, async (req: Request, res: Response) => {
   try {
     const id = parseInt(req.params.id as string);
     await db.delete(afishaEventsTable).where(eq(afishaEventsTable.id, id));

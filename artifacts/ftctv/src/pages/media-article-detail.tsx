@@ -73,16 +73,16 @@ export default function MediaArticleDetail() {
       )}
 
       <div
-        className="prose prose-sm dark:prose-invert max-w-none leading-relaxed text-foreground/90 [&_table]:border-collapse [&_table]:w-full [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:border-border [&_th]:px-3 [&_th]:py-2 [&_th]:bg-muted [&_th]:font-semibold [&_table]:my-4"
+        className="prose prose-sm dark:prose-invert max-w-none leading-relaxed text-foreground/90 [&_table]:border-collapse [&_table]:w-full [&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:border-border [&_th]:px-3 [&_th]:py-2 [&_th]:bg-muted [&_th]:font-semibold [&_table]:my-4 [&_img]:w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-6 [&_img]:object-contain"
         dangerouslySetInnerHTML={{
           __html: DOMPurify.sanitize(article.content, {
             ALLOWED_TAGS: [
               "p", "br", "strong", "b", "em", "i", "u",
               "h2", "h3", "ul", "ol", "li", "hr",
-              "table", "thead", "tbody", "tr", "th", "td",
+              "table", "thead", "tbody", "tr", "th", "td", "img",
               "blockquote", "pre", "code",
             ],
-            ALLOWED_ATTR: ["colspan", "rowspan"],
+            ALLOWED_ATTR: ["colspan", "rowspan", "src", "alt", "title", "loading"],
           }),
         }}
       />

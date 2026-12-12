@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { storiesTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
-import { requireAdmin } from "./admin";
+import { requireContentEditor } from "../lib/role-auth";
 
 const router = Router();
 
@@ -11,7 +11,7 @@ router.get("/stories", async (_req, res) => {
   res.json(stories);
 });
 
-router.post("/stories", requireAdmin, async (req, res) => {
+router.post("/stories", requireContentEditor, async (req, res) => {
   const { imageUrl, title, link, sortOrder } = req.body ?? {};
   if (!imageUrl || typeof imageUrl !== "string") {
     res.status(400).json({ message: "imageUrl обязателен" });
@@ -27,7 +27,7 @@ router.post("/stories", requireAdmin, async (req, res) => {
   res.status(201).json(story);
 });
 
-router.delete("/stories/:id", requireAdmin, async (req, res) => {
+router.delete("/stories/:id", requireContentEditor, async (req, res) => {
   const id = Number(req.params["id"]);
   if (isNaN(id)) { res.status(400).json({ message: "invalid id" }); return; }
   await db.delete(storiesTable).where(eq(storiesTable.id, id));

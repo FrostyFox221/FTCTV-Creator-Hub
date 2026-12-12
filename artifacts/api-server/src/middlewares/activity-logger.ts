@@ -5,6 +5,7 @@ import { notifyActivity } from "../services/telegram-console";
 const IGNORED_PATHS = [
   "/api/health",
   "/api/storage/",
+  "/api/admin/guest/visit",
   "/favicon.ico",
 ];
 

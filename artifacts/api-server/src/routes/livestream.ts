@@ -3,17 +3,9 @@ import { db } from "@workspace/db";
 import { livestreamTable, livestreamSourceTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { UpdateLivestreamBody } from "@workspace/api-zod";
+import { requireBroadcastManager } from "../lib/role-auth";
 
 const router = Router();
-
-const ADMIN_TOKEN = "Ftc!_9AdMin#2026_xZq";
-
-function verifyAdmin(req: any): boolean {
-  const auth = req.headers["x-admin-token"] || req.headers["authorization"];
-  if (!auth) return false;
-  const token = typeof auth === "string" && auth.startsWith("Bearer ") ? auth.slice(7) : auth;
-  return token === ADMIN_TOKEN;
-}
 
 async function ensureLivestream() {
   const existing = await db.select().from(livestreamTable).limit(1);
@@ -42,8 +34,7 @@ router.get("/livestream", async (req, res) => {
   }
 });
 
-router.put("/livestream", async (req, res) => {
-  if (!verifyAdmin(req)) return res.status(401).json({ error: "Unauthorized" });
+router.put("/livestream", requireBroadcastManager, async (req, res) => {
   try {
     const body = UpdateLivestreamBody.parse(req.body);
     const ls = await ensureLivestream();
@@ -78,8 +69,7 @@ router.get("/livestream/sources", async (req, res) => {
   }
 });
 
-router.post("/livestream/sources", async (req, res) => {
-  if (!verifyAdmin(req)) return res.status(401).json({ error: "Unauthorized" });
+router.post("/livestream/sources", requireBroadcastManager, async (req, res) => {
   try {
     const { label, streamUrl, streamType } = req.body;
     if (!label || !streamUrl || !streamType) return res.status(400).json({ error: "label, streamUrl, streamType required" });
@@ -92,8 +82,7 @@ router.post("/livestream/sources", async (req, res) => {
   }
 });
 
-router.delete("/livestream/sources/:id", async (req, res) => {
-  if (!verifyAdmin(req)) return res.status(401).json({ error: "Unauthorized" });
+router.delete("/livestream/sources/:id", requireBroadcastManager, async (req, res) => {
   try {
     const id = Number(req.params.id);
     await db.delete(livestreamSourceTable).where(eq(livestreamSourceTable.id, id));
@@ -104,8 +93,7 @@ router.delete("/livestream/sources/:id", async (req, res) => {
   }
 });
 
-router.put("/livestream/sources/:id/activate", async (req, res) => {
-  if (!verifyAdmin(req)) return res.status(401).json({ error: "Unauthorized" });
+router.put("/livestream/sources/:id/activate", requireBroadcastManager, async (req, res) => {
   try {
     const id = Number(req.params.id);
     // Deactivate all

@@ -3,16 +3,12 @@ import { db } from "@workspace/db";
 import { postsTable } from "@workspace/db";
 import { eq, desc, like, or, and, count } from "drizzle-orm";
 import { CreatePostBody, UpdatePostBody, GetPostsQueryParams, GetPostParams, UpdatePostParams, DeletePostParams } from "@workspace/api-zod";
+import { isAdminSession, requireContentEditor } from "../lib/role-auth";
 
 const router = Router();
 
-const ADMIN_TOKEN = "Ftc!_9AdMin#2026_xZq";
-
-function verifyAdmin(req: any): boolean {
-  const auth = req.headers["x-admin-token"] || req.headers["authorization"];
-  if (!auth) return false;
-  const token = typeof auth === "string" && auth.startsWith("Bearer ") ? auth.slice(7) : auth;
-  return token === ADMIN_TOKEN;
+async function canEditPosts(req: import("express").Request): Promise<boolean> {
+  return isAdminSession(req);
 }
 
 router.get("/posts", async (req, res) => {
@@ -30,6 +26,8 @@ router.get("/posts", async (req, res) => {
     const offset = (page - 1) * limit;
 
     const conditions: any[] = [];
+    const isEditor = await canEditPosts(req);
+    if (!isEditor) conditions.push(eq(postsTable.published, true));
     if (query.search) {
       conditions.push(
         or(
@@ -74,8 +72,9 @@ router.get("/posts", async (req, res) => {
 router.get("/posts/:id", async (req, res) => {
   try {
     const { id } = GetPostParams.parse({ id: Number(req.params.id) });
+    const isEditor = await canEditPosts(req);
     const post = await db.select().from(postsTable).where(eq(postsTable.id, id)).limit(1);
-    if (!post[0]) return res.status(404).json({ error: "Post not found" });
+    if (!post[0] || (!post[0].published && !isEditor)) return res.status(404).json({ error: "Post not found" });
     const p = post[0];
     return res.json({
       ...p,
@@ -89,8 +88,7 @@ router.get("/posts/:id", async (req, res) => {
   }
 });
 
-router.post("/posts", async (req, res) => {
-  if (!verifyAdmin(req)) return res.status(401).json({ error: "Unauthorized" });
+router.post("/posts", requireContentEditor, async (req, res) => {
   try {
     const body = CreatePostBody.parse(req.body);
     const [{ id: newId }] = await db.insert(postsTable).values({
@@ -114,8 +112,7 @@ router.post("/posts", async (req, res) => {
   }
 });
 
-router.put("/posts/:id", async (req, res) => {
-  if (!verifyAdmin(req)) return res.status(401).json({ error: "Unauthorized" });
+router.put("/posts/:id", requireContentEditor, async (req, res) => {
   try {
     const { id } = UpdatePostParams.parse({ id: Number(req.params.id) });
     const body = UpdatePostBody.parse(req.body);
@@ -136,8 +133,7 @@ router.put("/posts/:id", async (req, res) => {
   }
 });
 
-router.delete("/posts/:id", async (req, res) => {
-  if (!verifyAdmin(req)) return res.status(401).json({ error: "Unauthorized" });
+router.delete("/posts/:id", requireContentEditor, async (req, res) => {
   try {
     const { id } = DeletePostParams.parse({ id: Number(req.params.id) });
     await db.delete(postsTable).where(eq(postsTable.id, id));

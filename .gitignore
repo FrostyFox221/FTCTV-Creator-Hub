@@ -55,6 +55,7 @@ artifacts/api-server/uploads/*
 # Environment secrets
 .env
 .env.*
+!.env.example
 
 # Root uploads (user content)
 /uploads/

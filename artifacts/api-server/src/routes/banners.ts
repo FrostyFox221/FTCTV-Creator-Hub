@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { bannersTable, insertBannerSchema } from "@workspace/db/schema";
 import { eq, asc } from "drizzle-orm";
-import { requireAdmin } from "./admin";
+import { requireBroadcastManager } from "../lib/role-auth";
 
 const router = Router();
 
@@ -11,7 +11,7 @@ router.get("/banners", async (_req, res) => {
   res.json(items);
 });
 
-router.post("/banners", requireAdmin, async (req, res) => {
+router.post("/banners", requireBroadcastManager, async (req, res) => {
   const parsed = insertBannerSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ message: "Invalid input" }); return; }
   const [{ id: newId }] = await db.insert(bannersTable).values(parsed.data).$returningId();
@@ -19,7 +19,7 @@ router.post("/banners", requireAdmin, async (req, res) => {
   res.status(201).json(item);
 });
 
-router.put("/banners/:id", requireAdmin, async (req, res) => {
+router.put("/banners/:id", requireBroadcastManager, async (req, res) => {
   const id = parseInt(req.params.id as string);
   const parsed = insertBannerSchema.partial().safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ message: "Invalid input" }); return; }
@@ -29,7 +29,7 @@ router.put("/banners/:id", requireAdmin, async (req, res) => {
   res.json(item);
 });
 
-router.delete("/banners/:id", requireAdmin, async (req, res) => {
+router.delete("/banners/:id", requireBroadcastManager, async (req, res) => {
   const id = parseInt(req.params.id as string);
   await db.delete(bannersTable).where(eq(bannersTable.id, id));
   res.json({ message: "Deleted" });
