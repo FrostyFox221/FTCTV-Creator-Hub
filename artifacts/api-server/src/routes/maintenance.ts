@@ -33,7 +33,7 @@ function getAutoMaintenanceStatus(): { isActive: boolean; endsAt: string | null 
 
 async function getMaintenanceStatus(): Promise<{ isActive: boolean; endsAt: string | null; message: string }> {
   const settings = await getSettings();
-  const defaultMessage = "На сайте проводятся плановые профилактические работы.";
+  const defaultMessage = "На сайте проводятся плановые профилактические работы";
 
   // Manual override takes priority
   if (settings?.maintenanceManual) {
