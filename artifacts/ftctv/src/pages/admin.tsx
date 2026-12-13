@@ -197,11 +197,20 @@ function ModerationTab() {
 
   const loadQueue = useCallback(async () => {
     try {
-      const [commentList, topicData] = await Promise.all([
+      const [commentList, materialCommentList, topicData] = await Promise.all([
         fetchWithToken<any[]>("/api/admin/comments?limit=50"),
+        fetchWithToken<any[]>("/api/admin/material-comments?limit=50"),
         fetchWithToken<{ topics?: any[] }>("/api/forum/topics"),
       ]);
-      setComments(Array.isArray(commentList) ? commentList : []);
+      const materialNames: Record<string, string> = { article: "Статья", video: "Видео", afisha: "Афиша", gallery: "Альбом" };
+      setComments([
+        ...(Array.isArray(commentList) ? commentList : []),
+        ...(Array.isArray(materialCommentList) ? materialCommentList.map((comment) => ({
+          ...comment,
+          isMaterialFeedback: true,
+          postTitle: `${materialNames[comment.materialType] || "Материал"} #${comment.materialId}`,
+        })) : []),
+      ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 50));
       setTopics(Array.isArray(topicData.topics) ? topicData.topics : []);
     } catch (error) {
       toast({ title: "Не удалось загрузить очередь модерации", description: error instanceof Error ? error.message : "Попробуйте позже.", variant: "destructive" });
@@ -210,10 +219,13 @@ function ModerationTab() {
 
   useEffect(() => { loadQueue(); }, [loadQueue]);
 
-  const removeComment = async (id: number) => {
+  const removeComment = async (comment: any) => {
     try {
-      await fetchWithToken(`/api/admin/comments/${id}`, { method: "DELETE" });
-      setComments(current => current.filter(item => item.id !== id));
+      const endpoint = comment.isMaterialFeedback
+        ? `/api/admin/material-comments/${comment.id}`
+        : `/api/admin/comments/${comment.id}`;
+      await fetchWithToken(endpoint, { method: "DELETE" });
+      setComments(current => current.filter(item => item.id !== comment.id || item.isMaterialFeedback !== comment.isMaterialFeedback));
       toast({ title: "Комментарий удалён" });
     } catch (error) {
       toast({ title: "Не удалось удалить комментарий", description: error instanceof Error ? error.message : "Попробуйте позже.", variant: "destructive" });
@@ -240,10 +252,10 @@ function ModerationTab() {
         {comments.length === 0 ? <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">Очередь комментариев пуста.</p> : (
           <div className="space-y-3">
             {comments.map(comment => (
-              <article key={comment.id} className="rounded-xl border p-4">
+              <article key={`${comment.isMaterialFeedback ? "material" : "post"}-${comment.id}`} className="rounded-xl border p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0"><p className="font-bold">{comment.displayName || comment.username || "Пользователь"}</p><p className="text-xs text-muted-foreground">{comment.postTitle || `Публикация #${comment.postId}`} · {formatDate(comment.createdAt)}</p></div>
-                  <Button variant="ghost" size="icon" aria-label="Удалить комментарий" onClick={() => removeComment(comment.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Удалить комментарий" onClick={() => removeComment(comment)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                 </div>
                 <p className="mt-3 whitespace-pre-wrap break-words text-sm">{comment.content}</p>
               </article>

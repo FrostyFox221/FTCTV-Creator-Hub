@@ -1,6 +1,7 @@
 import { useParams, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Calendar, MapPin, Ticket, Clock, ExternalLink, AlertCircle } from "lucide-react";
+import MaterialFeedback from "@/components/material-feedback";
 
 interface AfishaEventDetail {
   id: number;
@@ -177,6 +178,7 @@ export default function AfishaDetailPage() {
           </a>
         </div>
       )}
+      <MaterialFeedback materialType="afisha" materialId={event.id} />
     </div>
   );
 }

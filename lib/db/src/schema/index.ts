@@ -10,6 +10,7 @@ export * from "./guest-visitors";
 export * from "./stories";
 export * from "./comments";
 export * from "./reactions";
+export * from "./material-feedback";
 export * from "./gallery";
 export * from "./video";
 export * from "./hourly-news";

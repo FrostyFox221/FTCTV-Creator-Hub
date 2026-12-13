@@ -20485,27 +20485,27 @@ var require_router = __commonJS({
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var methods = METHODS.map((method) => method.toLowerCase());
-    module.exports = Router27;
+    module.exports = Router28;
     module.exports.Route = Route;
-    function Router27(options) {
-      if (!(this instanceof Router27)) {
-        return new Router27(options);
+    function Router28(options) {
+      if (!(this instanceof Router28)) {
+        return new Router28(options);
       }
       const opts = options || {};
-      function router27(req, res, next) {
-        router27.handle(req, res, next);
+      function router28(req, res, next) {
+        router28.handle(req, res, next);
       }
-      Object.setPrototypeOf(router27, this);
-      router27.caseSensitive = opts.caseSensitive;
-      router27.mergeParams = opts.mergeParams;
-      router27.params = {};
-      router27.strict = opts.strict;
-      router27.stack = [];
-      return router27;
+      Object.setPrototypeOf(router28, this);
+      router28.caseSensitive = opts.caseSensitive;
+      router28.mergeParams = opts.mergeParams;
+      router28.params = {};
+      router28.strict = opts.strict;
+      router28.stack = [];
+      return router28;
     }
-    Router27.prototype = function() {
+    Router28.prototype = function() {
     };
-    Router27.prototype.param = function param(name, fn) {
+    Router28.prototype.param = function param(name, fn) {
       if (!name) {
         throw new TypeError("argument name is required");
       }
@@ -20525,7 +20525,7 @@ var require_router = __commonJS({
       params.push(fn);
       return this;
     };
-    Router27.prototype.handle = function handle(req, res, callback) {
+    Router28.prototype.handle = function handle(req, res, callback) {
       if (!callback) {
         throw new TypeError("argument callback is required");
       }
@@ -20652,7 +20652,7 @@ var require_router = __commonJS({
         }
       }
     };
-    Router27.prototype.use = function use(handler) {
+    Router28.prototype.use = function use(handler) {
       let offset = 0;
       let path6 = "/";
       if (typeof handler !== "function") {
@@ -20685,7 +20685,7 @@ var require_router = __commonJS({
       }
       return this;
     };
-    Router27.prototype.route = function route(path6) {
+    Router28.prototype.route = function route(path6) {
       const route2 = new Route(path6);
       const layer = new Layer(path6, {
         sensitive: this.caseSensitive,
@@ -20700,7 +20700,7 @@ var require_router = __commonJS({
       return route2;
     };
     methods.concat("all").forEach(function(method) {
-      Router27.prototype[method] = function(path6) {
+      Router28.prototype[method] = function(path6) {
         const route = this.route(path6);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
@@ -20883,13 +20883,13 @@ var require_application = __commonJS({
     var compileTrust = require_utils3().compileTrust;
     var resolve3 = __require("node:path").resolve;
     var once2 = require_once();
-    var Router27 = require_router();
+    var Router28 = require_router();
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var app2 = exports = module.exports = {};
     var trustProxyDefaultSymbol = "@@symbol:trust_proxy_default";
     app2.init = function init() {
-      var router27 = null;
+      var router28 = null;
       this.cache = /* @__PURE__ */ Object.create(null);
       this.engines = /* @__PURE__ */ Object.create(null);
       this.settings = /* @__PURE__ */ Object.create(null);
@@ -20898,13 +20898,13 @@ var require_application = __commonJS({
         configurable: true,
         enumerable: true,
         get: function getrouter() {
-          if (router27 === null) {
-            router27 = new Router27({
+          if (router28 === null) {
+            router28 = new Router28({
               caseSensitive: this.enabled("case sensitive routing"),
               strict: this.enabled("strict routing")
             });
           }
-          return router27;
+          return router28;
         }
       });
     };
@@ -20975,15 +20975,15 @@ var require_application = __commonJS({
       if (fns.length === 0) {
         throw new TypeError("app.use() requires a middleware function");
       }
-      var router27 = this.router;
+      var router28 = this.router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router27.use(path6, fn2);
+          return router28.use(path6, fn2);
         }
         debug2(".use app under %s", path6);
         fn2.mountpath = path6;
         fn2.parent = this;
-        router27.use(path6, function mounted_app(req, res, next) {
+        router28.use(path6, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             Object.setPrototypeOf(req, orig.request);
@@ -23510,7 +23510,7 @@ var require_express = __commonJS({
     var EventEmitter = __require("node:events").EventEmitter;
     var mixin = require_merge_descriptors();
     var proto = require_application();
-    var Router27 = require_router();
+    var Router28 = require_router();
     var req = require_request();
     var res = require_response();
     exports = module.exports = createApplication;
@@ -23532,8 +23532,8 @@ var require_express = __commonJS({
     exports.application = proto;
     exports.request = req;
     exports.response = res;
-    exports.Route = Router27.Route;
-    exports.Router = Router27;
+    exports.Route = Router28.Route;
+    exports.Router = Router28;
     exports.json = bodyParser.json;
     exports.raw = bodyParser.raw;
     exports.static = require_serve_static();
@@ -57445,14 +57445,14 @@ var require_rss_parser = __commonJS({
 });
 
 // src/app.ts
-var import_express27 = __toESM(require_express2(), 1);
+var import_express28 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 var import_compression = __toESM(require_compression(), 1);
 var import_pino_http = __toESM(require_logger(), 1);
 import path5 from "path";
 
 // src/routes/index.ts
-var import_express26 = __toESM(require_express2(), 1);
+var import_express27 = __toESM(require_express2(), 1);
 
 // src/routes/health.ts
 var import_express = __toESM(require_express2(), 1);
@@ -68255,6 +68255,7 @@ __export(schema_exports, {
   insertHourlyNewsSchema: () => insertHourlyNewsSchema,
   insertLivestreamSchema: () => insertLivestreamSchema,
   insertLivestreamSourceSchema: () => insertLivestreamSourceSchema,
+  insertMaterialCommentSchema: () => insertMaterialCommentSchema,
   insertPostSchema: () => insertPostSchema,
   insertReactionSchema: () => insertReactionSchema,
   insertScheduleSchema: () => insertScheduleSchema,
@@ -68266,6 +68267,8 @@ __export(schema_exports, {
   insertVideoSchema: () => insertVideoSchema,
   livestreamSourceTable: () => livestreamSourceTable,
   livestreamTable: () => livestreamTable,
+  materialCommentsTable: () => materialCommentsTable,
+  materialReactionsTable: () => materialReactionsTable,
   postsTable: () => postsTable,
   reactionsTable: () => reactionsTable,
   savedMaterialsTable: () => savedMaterialsTable,
@@ -79840,6 +79843,32 @@ var reactionsTable = mysqlTable("reactions", {
 }));
 var insertReactionSchema = createInsertSchema(reactionsTable).omit({ id: true, createdAt: true });
 
+// ../../lib/db/src/schema/material-feedback.ts
+var materialCommentsTable = mysqlTable("material_comments", {
+  id: int("id").primaryKey().autoincrement(),
+  materialType: varchar("material_type", { length: 24 }).notNull(),
+  materialId: varchar("material_id", { length: 64 }).notNull(),
+  userId: int("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  parentId: int("parent_id").references(() => materialCommentsTable.id, { onDelete: "cascade" })
+}, (table) => ({
+  targetIndex: index("material_comments_target_idx").on(table.materialType, table.materialId, table.createdAt),
+  parentIndex: index("material_comments_parent_idx").on(table.parentId)
+}));
+var materialReactionsTable = mysqlTable("material_reactions", {
+  id: int("id").primaryKey().autoincrement(),
+  materialType: varchar("material_type", { length: 24 }).notNull(),
+  materialId: varchar("material_id", { length: 64 }).notNull(),
+  userId: int("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  type: varchar("type", { length: 16 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull()
+}, (table) => ({
+  oneReactionPerUser: unique("material_reactions_unique").on(table.materialType, table.materialId, table.userId),
+  targetIndex: index("material_reactions_target_idx").on(table.materialType, table.materialId)
+}));
+var insertMaterialCommentSchema = createInsertSchema(materialCommentsTable).omit({ id: true, createdAt: true });
+
 // ../../lib/db/src/schema/gallery.ts
 var galleryFoldersTable = mysqlTable("gallery_folders", {
   id: int("id").primaryKey().autoincrement(),
@@ -80622,7 +80651,7 @@ function getAutoMaintenanceStatus() {
 }
 async function getMaintenanceStatus() {
   const settings = await getSettings();
-  const defaultMessage = "\u041D\u0430 \u0441\u0430\u0439\u0442\u0435 \u043F\u0440\u043E\u0432\u043E\u0434\u044F\u0442\u0441\u044F \u043F\u043B\u0430\u043D\u043E\u0432\u044B\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0435 \u0440\u0430\u0431\u043E\u0442\u044B.";
+  const defaultMessage = "\u041D\u0430 \u0441\u0430\u0439\u0442\u0435 \u043F\u0440\u043E\u0432\u043E\u0434\u044F\u0442\u0441\u044F \u043F\u043B\u0430\u043D\u043E\u0432\u044B\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0435 \u0440\u0430\u0431\u043E\u0442\u044B";
   if (settings?.maintenanceManual) {
     const endsAt = settings.maintenanceEndsAt ?? null;
     if (endsAt && new Date(endsAt) < /* @__PURE__ */ new Date()) {
@@ -83251,10 +83280,304 @@ router16.post("/posts/:postId/reactions", async (req, res) => {
 });
 var reactions_default = router16;
 
-// src/routes/profile.ts
+// src/routes/material-feedback.ts
 var import_express17 = __toESM(require_express2(), 1);
 var router17 = (0, import_express17.Router)();
-router17.get("/profile/me", async (req, res) => {
+var MATERIAL_TYPES = ["post", "article", "video", "afisha", "gallery"];
+function parseTarget(type, id) {
+  if (!MATERIAL_TYPES.includes(type) || !/^\d+$/.test(id)) return null;
+  const numericId = Number(id);
+  if (!Number.isSafeInteger(numericId) || numericId < 1) return null;
+  return { type, id: String(numericId), numericId };
+}
+async function targetExists(target) {
+  switch (target.type) {
+    case "post": {
+      const [row] = await db.select({ id: postsTable.id }).from(postsTable).where(and(eq(postsTable.id, target.numericId), eq(postsTable.published, true))).limit(1);
+      return !!row;
+    }
+    case "article": {
+      const [row] = await db.select({ id: articlesTable.id }).from(articlesTable).where(and(eq(articlesTable.id, target.numericId), eq(articlesTable.published, true))).limit(1);
+      return !!row;
+    }
+    case "video": {
+      const [row] = await db.select({ id: videosTable.id }).from(videosTable).where(eq(videosTable.id, target.numericId)).limit(1);
+      return !!row;
+    }
+    case "afisha": {
+      const [row] = await db.select({ id: afishaEventsTable.id }).from(afishaEventsTable).where(and(eq(afishaEventsTable.id, target.numericId), eq(afishaEventsTable.isPublished, true))).limit(1);
+      return !!row;
+    }
+    case "gallery": {
+      const [row] = await db.select({ id: galleryFoldersTable.id }).from(galleryFoldersTable).where(eq(galleryFoldersTable.id, target.numericId)).limit(1);
+      return !!row;
+    }
+  }
+}
+async function findUser(req) {
+  const tokenUser = getAuthenticatedUser(req);
+  if (!tokenUser) return null;
+  const [user] = await db.select({
+    id: usersTable.id,
+    username: usersTable.username,
+    displayName: usersTable.displayName,
+    avatarUrl: usersTable.avatarUrl,
+    role: usersTable.role
+  }).from(usersTable).where(eq(usersTable.username, tokenUser.username)).limit(1);
+  return user ?? null;
+}
+async function getReactionSummary(target, userId) {
+  if (target.type === "post") {
+    const rows2 = await db.select({ type: reactionsTable.type, userId: reactionsTable.userId }).from(reactionsTable).where(eq(reactionsTable.postId, target.numericId));
+    return {
+      likes: rows2.filter((row) => row.type === "like").length,
+      dislikes: rows2.filter((row) => row.type === "dislike").length,
+      userReaction: rows2.find((row) => row.userId === userId)?.type ?? null
+    };
+  }
+  const rows = await db.select({ type: materialReactionsTable.type, userId: materialReactionsTable.userId }).from(materialReactionsTable).where(and(eq(materialReactionsTable.materialType, target.type), eq(materialReactionsTable.materialId, target.id)));
+  return {
+    likes: rows.filter((row) => row.type === "like").length,
+    dislikes: rows.filter((row) => row.type === "dislike").length,
+    userReaction: rows.find((row) => row.userId === userId)?.type ?? null
+  };
+}
+async function getComments(target) {
+  if (target.type === "post") {
+    return db.select({
+      id: commentsTable.id,
+      userId: commentsTable.userId,
+      content: commentsTable.content,
+      createdAt: commentsTable.createdAt,
+      parentId: commentsTable.parentId,
+      username: usersTable.username,
+      displayName: usersTable.displayName,
+      avatarUrl: usersTable.avatarUrl,
+      role: usersTable.role
+    }).from(commentsTable).leftJoin(usersTable, eq(commentsTable.userId, usersTable.id)).where(eq(commentsTable.postId, target.numericId)).orderBy(desc(commentsTable.createdAt));
+  }
+  return db.select({
+    id: materialCommentsTable.id,
+    userId: materialCommentsTable.userId,
+    content: materialCommentsTable.content,
+    createdAt: materialCommentsTable.createdAt,
+    parentId: materialCommentsTable.parentId,
+    username: usersTable.username,
+    displayName: usersTable.displayName,
+    avatarUrl: usersTable.avatarUrl,
+    role: usersTable.role
+  }).from(materialCommentsTable).leftJoin(usersTable, eq(materialCommentsTable.userId, usersTable.id)).where(and(eq(materialCommentsTable.materialType, target.type), eq(materialCommentsTable.materialId, target.id))).orderBy(desc(materialCommentsTable.createdAt));
+}
+router17.get("/materials/:materialType/:materialId/feedback", async (req, res) => {
+  const target = parseTarget(req.params.materialType, req.params.materialId);
+  if (!target) {
+    res.status(400).json({ message: "Invalid material" });
+    return;
+  }
+  if (!await targetExists(target)) {
+    res.status(404).json({ message: "Material not found" });
+    return;
+  }
+  const user = await findUser(req);
+  const [reactions, comments] = await Promise.all([
+    getReactionSummary(target, user?.id),
+    getComments(target)
+  ]);
+  res.json({ reactions, comments });
+});
+router17.post("/materials/:materialType/:materialId/reactions", async (req, res) => {
+  const target = parseTarget(req.params.materialType, req.params.materialId);
+  if (!target) {
+    res.status(400).json({ message: "Invalid material" });
+    return;
+  }
+  if (!await targetExists(target)) {
+    res.status(404).json({ message: "Material not found" });
+    return;
+  }
+  const type = req.body?.type;
+  if (type !== "like" && type !== "dislike") {
+    res.status(400).json({ message: "Reaction must be like or dislike" });
+    return;
+  }
+  const user = await findUser(req);
+  if (!user) {
+    res.status(401).json({ message: "\u0412\u043E\u0439\u0434\u0438\u0442\u0435, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u0440\u0435\u0430\u043A\u0446\u0438\u044E." });
+    return;
+  }
+  if (target.type === "post") {
+    const [existing] = await db.select({ id: reactionsTable.id, type: reactionsTable.type }).from(reactionsTable).where(and(eq(reactionsTable.postId, target.numericId), eq(reactionsTable.userId, user.id))).limit(1);
+    if (existing?.type === type) {
+      await db.delete(reactionsTable).where(eq(reactionsTable.id, existing.id));
+    } else if (existing) {
+      await db.update(reactionsTable).set({ type }).where(eq(reactionsTable.id, existing.id));
+    } else {
+      await db.insert(reactionsTable).values({ postId: target.numericId, userId: user.id, type });
+    }
+  } else {
+    const [existing] = await db.select({ id: materialReactionsTable.id, type: materialReactionsTable.type }).from(materialReactionsTable).where(and(
+      eq(materialReactionsTable.materialType, target.type),
+      eq(materialReactionsTable.materialId, target.id),
+      eq(materialReactionsTable.userId, user.id)
+    )).limit(1);
+    if (existing?.type === type) {
+      await db.delete(materialReactionsTable).where(eq(materialReactionsTable.id, existing.id));
+    } else if (existing) {
+      await db.update(materialReactionsTable).set({ type }).where(eq(materialReactionsTable.id, existing.id));
+    } else {
+      await db.insert(materialReactionsTable).values({ materialType: target.type, materialId: target.id, userId: user.id, type });
+    }
+  }
+  res.json(await getReactionSummary(target, user.id));
+});
+router17.post("/materials/:materialType/:materialId/comments", async (req, res) => {
+  const target = parseTarget(req.params.materialType, req.params.materialId);
+  if (!target) {
+    res.status(400).json({ message: "Invalid material" });
+    return;
+  }
+  if (!await targetExists(target)) {
+    res.status(404).json({ message: "Material not found" });
+    return;
+  }
+  const user = await findUser(req);
+  if (!user) {
+    res.status(401).json({ message: "\u0412\u043E\u0439\u0434\u0438\u0442\u0435, \u0447\u0442\u043E\u0431\u044B \u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439." });
+    return;
+  }
+  const rawContent = req.body?.content;
+  if (typeof rawContent !== "string" || !rawContent.trim() || rawContent.trim().length > 1e3) {
+    res.status(400).json({ message: "\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439 \u0434\u043E\u043B\u0436\u0435\u043D \u0441\u043E\u0434\u0435\u0440\u0436\u0430\u0442\u044C \u043E\u0442 1 \u0434\u043E 1000 \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432." });
+    return;
+  }
+  const content = rawContent.trim();
+  let parentId = null;
+  if (req.body?.parentId != null) {
+    parentId = Number(req.body.parentId);
+    if (!Number.isSafeInteger(parentId) || parentId < 1) {
+      res.status(400).json({ message: "\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u0440\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u0438\u0439 \u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439." });
+      return;
+    }
+    const parentQuery = target.type === "post" ? db.select({ id: commentsTable.id }).from(commentsTable).where(and(eq(commentsTable.id, parentId), eq(commentsTable.postId, target.numericId))).limit(1) : db.select({ id: materialCommentsTable.id }).from(materialCommentsTable).where(and(
+      eq(materialCommentsTable.id, parentId),
+      eq(materialCommentsTable.materialType, target.type),
+      eq(materialCommentsTable.materialId, target.id)
+    )).limit(1);
+    const [parent] = await parentQuery;
+    if (!parent) {
+      res.status(404).json({ message: "\u0420\u043E\u0434\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u0438\u0439 \u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D." });
+      return;
+    }
+  }
+  let commentId;
+  if (target.type === "post") {
+    const values = {
+      postId: target.numericId,
+      userId: user.id,
+      content
+    };
+    if (parentId !== null) values.parentId = parentId;
+    const [{ id }] = await db.insert(commentsTable).values(values).$returningId();
+    commentId = id;
+  } else {
+    const values = {
+      materialType: target.type,
+      materialId: target.id,
+      userId: user.id,
+      content
+    };
+    if (parentId !== null) values.parentId = parentId;
+    const [{ id }] = await db.insert(materialCommentsTable).values(values).$returningId();
+    commentId = id;
+  }
+  res.status(201).json({
+    id: commentId,
+    userId: user.id,
+    content,
+    parentId,
+    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+    username: user.username,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrl,
+    role: user.role
+  });
+});
+router17.delete("/materials/:materialType/:materialId/comments/:commentId", async (req, res) => {
+  const target = parseTarget(req.params.materialType, req.params.materialId);
+  const commentId = Number(req.params.commentId);
+  if (!target || !Number.isSafeInteger(commentId) || commentId < 1) {
+    res.status(400).json({ message: "Invalid material or comment" });
+    return;
+  }
+  const user = await findUser(req);
+  if (!user && !isAdminSession(req)) {
+    res.status(401).json({ message: "Unauthorized" });
+    return;
+  }
+  if (target.type === "post") {
+    const [comment] = await db.select({ id: commentsTable.id, userId: commentsTable.userId }).from(commentsTable).where(and(eq(commentsTable.id, commentId), eq(commentsTable.postId, target.numericId))).limit(1);
+    if (!comment) {
+      res.status(404).json({ message: "\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D." });
+      return;
+    }
+    if (comment.userId !== user?.id && !isAdminSession(req)) {
+      res.status(403).json({ message: "Forbidden" });
+      return;
+    }
+    await db.delete(commentsTable).where(eq(commentsTable.id, commentId));
+  } else {
+    const [comment] = await db.select({ id: materialCommentsTable.id, userId: materialCommentsTable.userId }).from(materialCommentsTable).where(and(
+      eq(materialCommentsTable.id, commentId),
+      eq(materialCommentsTable.materialType, target.type),
+      eq(materialCommentsTable.materialId, target.id)
+    )).limit(1);
+    if (!comment) {
+      res.status(404).json({ message: "\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D." });
+      return;
+    }
+    if (comment.userId !== user?.id && !isAdminSession(req)) {
+      res.status(403).json({ message: "Forbidden" });
+      return;
+    }
+    await db.delete(materialCommentsTable).where(eq(materialCommentsTable.id, commentId));
+  }
+  res.json({ success: true });
+});
+router17.get("/admin/material-comments", requireModerator, async (req, res) => {
+  const requestedLimit = Number(req.query.limit) || 50;
+  const limit = Math.max(1, Math.min(requestedLimit, 100));
+  const comments = await db.select({
+    id: materialCommentsTable.id,
+    materialType: materialCommentsTable.materialType,
+    materialId: materialCommentsTable.materialId,
+    userId: materialCommentsTable.userId,
+    username: usersTable.username,
+    displayName: usersTable.displayName,
+    content: materialCommentsTable.content,
+    createdAt: materialCommentsTable.createdAt
+  }).from(materialCommentsTable).leftJoin(usersTable, eq(materialCommentsTable.userId, usersTable.id)).orderBy(desc(materialCommentsTable.createdAt)).limit(limit);
+  res.json(comments);
+});
+router17.delete("/admin/material-comments/:id", requireModerator, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    res.status(400).json({ message: "\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u043D\u043E\u043C\u0435\u0440 \u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u044F." });
+    return;
+  }
+  const [comment] = await db.select({ id: materialCommentsTable.id }).from(materialCommentsTable).where(eq(materialCommentsTable.id, id)).limit(1);
+  if (!comment) {
+    res.status(404).json({ message: "\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D." });
+    return;
+  }
+  await db.delete(materialCommentsTable).where(eq(materialCommentsTable.id, id));
+  res.json({ success: true });
+});
+var material_feedback_default = router17;
+
+// src/routes/profile.ts
+var import_express18 = __toESM(require_express2(), 1);
+var router18 = (0, import_express18.Router)();
+router18.get("/profile/me", async (req, res) => {
   const tokenUser = getAuthenticatedUser(req);
   if (!tokenUser) {
     res.status(401).json({ message: "Unauthorized" });
@@ -83274,7 +83597,7 @@ router17.get("/profile/me", async (req, res) => {
   }
   res.json(user);
 });
-router17.get("/profile/me/stats", async (req, res) => {
+router18.get("/profile/me/stats", async (req, res) => {
   const tokenUser = getAuthenticatedUser(req);
   if (!tokenUser) {
     res.status(401).json({ message: "Unauthorized" });
@@ -83296,7 +83619,7 @@ router17.get("/profile/me/stats", async (req, res) => {
     articlesCount: Number(articlesResult?.count ?? 0)
   });
 });
-router17.patch("/profile/me", async (req, res) => {
+router18.patch("/profile/me", async (req, res) => {
   const tokenUser = getAuthenticatedUser(req);
   if (!tokenUser) {
     res.status(401).json({ message: "Unauthorized" });
@@ -83328,7 +83651,7 @@ router17.patch("/profile/me", async (req, res) => {
   }
   res.json(user);
 });
-router17.get("/profile/:username", async (req, res) => {
+router18.get("/profile/:username", async (req, res) => {
   const [user] = await db.select({
     id: usersTable.id,
     username: usersTable.username,
@@ -83342,12 +83665,12 @@ router17.get("/profile/:username", async (req, res) => {
   }
   res.json(user);
 });
-var profile_default = router17;
+var profile_default = router18;
 
 // src/routes/image-proxy.ts
-var import_express18 = __toESM(require_express2(), 1);
-var router18 = (0, import_express18.Router)();
-router18.get("/image-proxy", async (req, res) => {
+var import_express19 = __toESM(require_express2(), 1);
+var router19 = (0, import_express19.Router)();
+router19.get("/image-proxy", async (req, res) => {
   const url2 = req.query.url;
   if (!url2 || typeof url2 !== "string") {
     res.status(400).json({ error: "Missing url parameter" });
@@ -83380,13 +83703,13 @@ router18.get("/image-proxy", async (req, res) => {
     res.status(500).json({ error: "Proxy fetch failed" });
   }
 });
-var image_proxy_default = router18;
+var image_proxy_default = router19;
 
 // src/routes/upload.ts
-var import_express19 = __toESM(require_express2(), 1);
+var import_express20 = __toESM(require_express2(), 1);
 import { randomUUID as randomUUID3 } from "node:crypto";
 import path4 from "node:path";
-var router19 = (0, import_express19.Router)();
+var router20 = (0, import_express20.Router)();
 var UPLOAD_DIR3 = path4.join(process.cwd(), "uploads");
 var MIME_EXTENSIONS = {
   "image/jpeg": ".jpg",
@@ -83409,7 +83732,7 @@ var MIME_TYPES = {
   ".webm": "video/webm",
   ".pdf": "application/pdf"
 };
-router19.post("/upload", requireUploadAuth, async (req, res) => {
+router20.post("/upload", requireUploadAuth, async (req, res) => {
   const contentTypeHeader = req.headers["content-type"] || "";
   const mimeType = contentTypeHeader.split(";")[0].trim().toLowerCase();
   if (!mimeType.startsWith("image/") && !["video/mp4", "video/webm", "application/pdf"].includes(mimeType)) {
@@ -83437,7 +83760,7 @@ router19.post("/upload", requireUploadAuth, async (req, res) => {
     res.status(500).json({ error: "Upload failed" });
   }
 });
-router19.get("/uploads/:filename", async (req, res) => {
+router20.get("/uploads/:filename", async (req, res) => {
   const filename = req.params.filename;
   if (!filename || path4.basename(filename) !== filename || filename.includes("..")) {
     res.status(400).json({ error: "Invalid filename" });
@@ -83461,16 +83784,16 @@ router19.get("/uploads/:filename", async (req, res) => {
     res.status(500).json({ error: "File serving failed" });
   });
 });
-var upload_default = router19;
+var upload_default = router20;
 
 // src/routes/gallery.ts
-var import_express20 = __toESM(require_express2(), 1);
-var router20 = (0, import_express20.Router)();
-router20.get("/gallery/folders", async (_req, res) => {
+var import_express21 = __toESM(require_express2(), 1);
+var router21 = (0, import_express21.Router)();
+router21.get("/gallery/folders", async (_req, res) => {
   const items = await db.select().from(galleryFoldersTable).orderBy(desc(galleryFoldersTable.createdAt));
   res.json(items);
 });
-router20.get("/gallery/folders/:id", async (req, res) => {
+router21.get("/gallery/folders/:id", async (req, res) => {
   const id = parseInt(req.params.id);
   const [folder] = await db.select().from(galleryFoldersTable).where(eq(galleryFoldersTable.id, id));
   if (!folder) {
@@ -83480,7 +83803,7 @@ router20.get("/gallery/folders/:id", async (req, res) => {
   const photos = await db.select().from(galleryPhotosTable).where(eq(galleryPhotosTable.folderId, id)).orderBy(asc(galleryPhotosTable.sortOrder), asc(galleryPhotosTable.createdAt));
   res.json({ ...folder, photos });
 });
-router20.post("/gallery/folders", requireContentEditor, async (req, res) => {
+router21.post("/gallery/folders", requireContentEditor, async (req, res) => {
   const parsed = insertGalleryFolderSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ message: "Invalid input" });
@@ -83490,7 +83813,7 @@ router20.post("/gallery/folders", requireContentEditor, async (req, res) => {
   const [item] = await db.select().from(galleryFoldersTable).where(eq(galleryFoldersTable.id, newId));
   res.status(201).json(item);
 });
-router20.put("/gallery/folders/:id", requireContentEditor, async (req, res) => {
+router21.put("/gallery/folders/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id);
   const parsed = insertGalleryFolderSchema.partial().safeParse(req.body);
   if (!parsed.success) {
@@ -83505,13 +83828,13 @@ router20.put("/gallery/folders/:id", requireContentEditor, async (req, res) => {
   }
   res.json(item);
 });
-router20.delete("/gallery/folders/:id", requireContentEditor, async (req, res) => {
+router21.delete("/gallery/folders/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id);
   await db.delete(galleryPhotosTable).where(eq(galleryPhotosTable.folderId, id));
   await db.delete(galleryFoldersTable).where(eq(galleryFoldersTable.id, id));
   res.json({ message: "Deleted" });
 });
-router20.post("/gallery/photos", requireContentEditor, async (req, res) => {
+router21.post("/gallery/photos", requireContentEditor, async (req, res) => {
   const parsed = insertGalleryPhotoSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ message: "Invalid input" });
@@ -83521,7 +83844,7 @@ router20.post("/gallery/photos", requireContentEditor, async (req, res) => {
   const [item] = await db.select().from(galleryPhotosTable).where(eq(galleryPhotosTable.id, newId));
   res.status(201).json(item);
 });
-router20.put("/gallery/photos/:id", requireContentEditor, async (req, res) => {
+router21.put("/gallery/photos/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id);
   const parsed = insertGalleryPhotoSchema.partial().safeParse(req.body);
   if (!parsed.success) {
@@ -83536,21 +83859,21 @@ router20.put("/gallery/photos/:id", requireContentEditor, async (req, res) => {
   }
   res.json(item);
 });
-router20.delete("/gallery/photos/:id", requireContentEditor, async (req, res) => {
+router21.delete("/gallery/photos/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id);
   await db.delete(galleryPhotosTable).where(eq(galleryPhotosTable.id, id));
   res.json({ message: "Deleted" });
 });
-var gallery_default = router20;
+var gallery_default = router21;
 
 // src/routes/video.ts
-var import_express21 = __toESM(require_express2(), 1);
-var router21 = (0, import_express21.Router)();
-router21.get("/videos", async (_req, res) => {
+var import_express22 = __toESM(require_express2(), 1);
+var router22 = (0, import_express22.Router)();
+router22.get("/videos", async (_req, res) => {
   const items = await db.select().from(videosTable).orderBy(desc(videosTable.createdAt));
   res.json(items);
 });
-router21.get("/videos/:id", async (req, res) => {
+router22.get("/videos/:id", async (req, res) => {
   const id = parseInt(req.params.id);
   const [item] = await db.select().from(videosTable).where(eq(videosTable.id, id));
   if (!item) {
@@ -83559,7 +83882,7 @@ router21.get("/videos/:id", async (req, res) => {
   }
   res.json(item);
 });
-router21.post("/videos", requireContentEditor, async (req, res) => {
+router22.post("/videos", requireContentEditor, async (req, res) => {
   const parsed = insertVideoSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ message: "Invalid input" });
@@ -83569,7 +83892,7 @@ router21.post("/videos", requireContentEditor, async (req, res) => {
   const [item] = await db.select().from(videosTable).where(eq(videosTable.id, newId));
   res.status(201).json(item);
 });
-router21.put("/videos/:id", requireContentEditor, async (req, res) => {
+router22.put("/videos/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id);
   const parsed = insertVideoSchema.partial().safeParse(req.body);
   if (!parsed.success) {
@@ -83584,17 +83907,17 @@ router21.put("/videos/:id", requireContentEditor, async (req, res) => {
   }
   res.json(item);
 });
-router21.delete("/videos/:id", requireContentEditor, async (req, res) => {
+router22.delete("/videos/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id);
   await db.delete(videoPlaylistItemsTable).where(eq(videoPlaylistItemsTable.videoId, id));
   await db.delete(videosTable).where(eq(videosTable.id, id));
   res.json({ message: "Deleted" });
 });
-router21.get("/video-playlists", async (_req, res) => {
+router22.get("/video-playlists", async (_req, res) => {
   const items = await db.select().from(videoPlaylistsTable).orderBy(desc(videoPlaylistsTable.createdAt));
   res.json(items);
 });
-router21.get("/video-playlists/:id", async (req, res) => {
+router22.get("/video-playlists/:id", async (req, res) => {
   const id = parseInt(req.params.id);
   const [playlist] = await db.select().from(videoPlaylistsTable).where(eq(videoPlaylistsTable.id, id));
   if (!playlist) {
@@ -83613,7 +83936,7 @@ router21.get("/video-playlists/:id", async (req, res) => {
   }).from(videoPlaylistItemsTable).innerJoin(videosTable, eq(videoPlaylistItemsTable.videoId, videosTable.id)).where(eq(videoPlaylistItemsTable.playlistId, id)).orderBy(asc(videoPlaylistItemsTable.sortOrder));
   res.json({ ...playlist, videos: items });
 });
-router21.post("/video-playlists", requireContentEditor, async (req, res) => {
+router22.post("/video-playlists", requireContentEditor, async (req, res) => {
   const parsed = insertVideoPlaylistSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ message: "Invalid input" });
@@ -83623,7 +83946,7 @@ router21.post("/video-playlists", requireContentEditor, async (req, res) => {
   const [item] = await db.select().from(videoPlaylistsTable).where(eq(videoPlaylistsTable.id, newId));
   res.status(201).json(item);
 });
-router21.put("/video-playlists/:id", requireContentEditor, async (req, res) => {
+router22.put("/video-playlists/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id);
   const parsed = insertVideoPlaylistSchema.partial().safeParse(req.body);
   if (!parsed.success) {
@@ -83638,13 +83961,13 @@ router21.put("/video-playlists/:id", requireContentEditor, async (req, res) => {
   }
   res.json(item);
 });
-router21.delete("/video-playlists/:id", requireContentEditor, async (req, res) => {
+router22.delete("/video-playlists/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id);
   await db.delete(videoPlaylistItemsTable).where(eq(videoPlaylistItemsTable.playlistId, id));
   await db.delete(videoPlaylistsTable).where(eq(videoPlaylistsTable.id, id));
   res.json({ message: "Deleted" });
 });
-router21.post("/video-playlist-items", requireContentEditor, async (req, res) => {
+router22.post("/video-playlist-items", requireContentEditor, async (req, res) => {
   const parsed = insertVideoPlaylistItemSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ message: "Invalid input" });
@@ -83654,12 +83977,12 @@ router21.post("/video-playlist-items", requireContentEditor, async (req, res) =>
   const [item] = await db.select().from(videoPlaylistItemsTable).where(eq(videoPlaylistItemsTable.id, newId));
   res.status(201).json(item);
 });
-router21.delete("/video-playlist-items/:id", requireContentEditor, async (req, res) => {
+router22.delete("/video-playlist-items/:id", requireContentEditor, async (req, res) => {
   const id = parseInt(req.params.id);
   await db.delete(videoPlaylistItemsTable).where(eq(videoPlaylistItemsTable.id, id));
   res.json({ message: "Deleted" });
 });
-router21.put("/video-playlists/:id/reorder", requireContentEditor, async (req, res) => {
+router22.put("/video-playlists/:id/reorder", requireContentEditor, async (req, res) => {
   const playlistId = parseInt(req.params.id);
   const { itemIds } = req.body;
   if (!Array.isArray(itemIds) || itemIds.length === 0) {
@@ -83685,10 +84008,10 @@ router21.put("/video-playlists/:id/reorder", requireContentEditor, async (req, r
   }).from(videoPlaylistItemsTable).innerJoin(videosTable, eq(videoPlaylistItemsTable.videoId, videosTable.id)).where(eq(videoPlaylistItemsTable.playlistId, playlistId)).orderBy(asc(videoPlaylistItemsTable.sortOrder));
   res.json({ items });
 });
-var video_default = router21;
+var video_default = router22;
 
 // src/routes/hourly-news.ts
-var import_express22 = __toESM(require_express2(), 1);
+var import_express23 = __toESM(require_express2(), 1);
 
 // src/services/rss-fetcher.ts
 var import_rss_parser = __toESM(require_rss_parser(), 1);
@@ -83774,8 +84097,8 @@ function startRssFetcher() {
 }
 
 // src/routes/hourly-news.ts
-var router22 = (0, import_express22.Router)();
-router22.get("/hourly-news", async (_req, res) => {
+var router23 = (0, import_express23.Router)();
+router23.get("/hourly-news", async (_req, res) => {
   try {
     const limit = Math.min(Number(_req.query.limit) || 30, 100);
     const news = await getHourlyNews(limit);
@@ -83785,7 +84108,7 @@ router22.get("/hourly-news", async (_req, res) => {
     res.status(500).json({ error: "Failed to fetch hourly news" });
   }
 });
-router22.post("/hourly-news/refresh", requireContentEditor, async (req, res) => {
+router23.post("/hourly-news/refresh", requireContentEditor, async (req, res) => {
   try {
     const count3 = await fetchAndStoreNews();
     return res.json({ message: `Fetched ${count3} items` });
@@ -83794,7 +84117,7 @@ router22.post("/hourly-news/refresh", requireContentEditor, async (req, res) => 
     return res.status(500).json({ error: "Refresh failed" });
   }
 });
-router22.patch("/hourly-news/:id/topic", requireContentEditor, async (req, res) => {
+router23.patch("/hourly-news/:id/topic", requireContentEditor, async (req, res) => {
   const id = Number(req.params.id);
   const { topic } = req.body;
   if (!topic || typeof topic !== "string") {
@@ -83808,7 +84131,7 @@ router22.patch("/hourly-news/:id/topic", requireContentEditor, async (req, res) 
     return res.status(500).json({ error: "Update failed" });
   }
 });
-router22.patch("/hourly-news/:id/visibility", requireContentEditor, async (req, res) => {
+router23.patch("/hourly-news/:id/visibility", requireContentEditor, async (req, res) => {
   const id = Number(req.params.id);
   const { hidden } = req.body;
   if (typeof hidden !== "boolean") {
@@ -83822,10 +84145,10 @@ router22.patch("/hourly-news/:id/visibility", requireContentEditor, async (req, 
     return res.status(500).json({ error: "Update failed" });
   }
 });
-var hourly_news_default = router22;
+var hourly_news_default = router23;
 
 // src/routes/ticker.ts
-var import_express23 = __toESM(require_express2(), 1);
+var import_express24 = __toESM(require_express2(), 1);
 
 // src/lib/logger.ts
 var import_pino = __toESM(require_pino(), 1);
@@ -84004,8 +84327,8 @@ async function getAllTickerData(city) {
 }
 
 // src/routes/ticker.ts
-var router23 = (0, import_express23.Router)();
-router23.get("/ticker", async (req, res) => {
+var router24 = (0, import_express24.Router)();
+router24.get("/ticker", async (req, res) => {
   try {
     const city = req.query.city || "\u041C\u043E\u0441\u043A\u0432\u0430";
     const data = await getAllTickerData(city);
@@ -84014,7 +84337,7 @@ router23.get("/ticker", async (req, res) => {
     res.status(500).json({ error: "Ticker data unavailable" });
   }
 });
-router23.get("/ticker/weather", async (req, res) => {
+router24.get("/ticker/weather", async (req, res) => {
   try {
     const city = req.query.city || "\u041C\u043E\u0441\u043A\u0432\u0430";
     const weather = await getWeather(city);
@@ -84023,11 +84346,11 @@ router23.get("/ticker/weather", async (req, res) => {
     res.status(500).json({ error: "Weather unavailable" });
   }
 });
-var ticker_default = router23;
+var ticker_default = router24;
 
 // src/routes/afisha.ts
-var import_express24 = __toESM(require_express2(), 1);
-var router24 = (0, import_express24.Router)();
+var import_express25 = __toESM(require_express2(), 1);
+var router25 = (0, import_express25.Router)();
 var CITIES = [
   { slug: "kms", name: "\u041A\u043E\u043C\u0441\u043E\u043C\u043E\u043B\u044C\u0441\u043A-\u043D\u0430-\u0410\u043C\u0443\u0440\u0435" },
   { slug: "khabarovsk", name: "\u0425\u0430\u0431\u0430\u0440\u043E\u0432\u0441\u043A" },
@@ -84059,13 +84382,13 @@ var CATEGORIES = [
   { slug: "kids", name: "\u0414\u0435\u0442\u044F\u043C" },
   { slug: "other", name: "\u0414\u0440\u0443\u0433\u043E\u0435" }
 ];
-router24.get("/afisha/cities", (_req, res) => {
+router25.get("/afisha/cities", (_req, res) => {
   res.json(CITIES);
 });
-router24.get("/afisha/categories", (_req, res) => {
+router25.get("/afisha/categories", (_req, res) => {
   res.json(CATEGORIES);
 });
-router24.get("/afisha/events", async (req, res) => {
+router25.get("/afisha/events", async (req, res) => {
   try {
     const city = req.query.city || "kms";
     const page = Math.max(1, parseInt(req.query.page) || 1);
@@ -84115,7 +84438,7 @@ router24.get("/afisha/events", async (req, res) => {
     res.status(500).json({ results: [], count: 0, error: "Internal server error" });
   }
 });
-router24.get("/afisha/events/:id", async (req, res) => {
+router25.get("/afisha/events/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
     if (isNaN(id)) {
@@ -84153,7 +84476,7 @@ router24.get("/afisha/events/:id", async (req, res) => {
     res.status(500).json({ error: "Internal server error" });
   }
 });
-router24.get("/afisha/admin/events", requireContentEditor, async (req, res) => {
+router25.get("/afisha/admin/events", requireContentEditor, async (req, res) => {
   try {
     const city = req.query.city || "";
     const conditions = [];
@@ -84166,7 +84489,7 @@ router24.get("/afisha/admin/events", requireContentEditor, async (req, res) => {
     res.status(500).json({ error: "Internal server error" });
   }
 });
-router24.post("/afisha/admin/events", requireContentEditor, async (req, res) => {
+router25.post("/afisha/admin/events", requireContentEditor, async (req, res) => {
   try {
     const body = req.body;
     const [result] = await db.insert(afishaEventsTable).values({
@@ -84192,7 +84515,7 @@ router24.post("/afisha/admin/events", requireContentEditor, async (req, res) => 
     res.status(500).json({ error: "Failed to create event" });
   }
 });
-router24.put("/afisha/admin/events/:id", requireContentEditor, async (req, res) => {
+router25.put("/afisha/admin/events/:id", requireContentEditor, async (req, res) => {
   try {
     const id = parseInt(req.params.id);
     const body = req.body;
@@ -84219,7 +84542,7 @@ router24.put("/afisha/admin/events/:id", requireContentEditor, async (req, res) 
     res.status(500).json({ error: "Failed to update event" });
   }
 });
-router24.delete("/afisha/admin/events/:id", requireContentEditor, async (req, res) => {
+router25.delete("/afisha/admin/events/:id", requireContentEditor, async (req, res) => {
   try {
     const id = parseInt(req.params.id);
     await db.delete(afishaEventsTable).where(eq(afishaEventsTable.id, id));
@@ -84229,14 +84552,14 @@ router24.delete("/afisha/admin/events/:id", requireContentEditor, async (req, re
     res.status(500).json({ error: "Failed to delete event" });
   }
 });
-var afisha_default = router24;
+var afisha_default = router25;
 
 // src/routes/personal-space.ts
-var import_express25 = __toESM(require_express2(), 1);
+var import_express26 = __toESM(require_express2(), 1);
 import { createHash } from "node:crypto";
-var router25 = (0, import_express25.Router)();
+var router26 = (0, import_express26.Router)();
 var MAX_NOTE_CONTENT = 2e4;
-router25.use((req, res, next) => {
+router26.use((req, res, next) => {
   const user = getAuthenticatedUser(req);
   if (!user) {
     res.status(401).json({ message: "\u0412\u043E\u0439\u0434\u0438\u0442\u0435 \u0432 \u0430\u043A\u043A\u0430\u0443\u043D\u0442, \u0447\u0442\u043E\u0431\u044B \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043B\u0438\u0447\u043D\u043E\u0435 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u043E." });
@@ -84248,12 +84571,12 @@ router25.use((req, res, next) => {
 function getUserId(res) {
   return res.locals.accountUser.userId;
 }
-router25.get("/account/notes", async (_req, res) => {
+router26.get("/account/notes", async (_req, res) => {
   const userId = getUserId(res);
   const notes = await db.select().from(userNotesTable).where(eq(userNotesTable.userId, userId)).orderBy(desc(userNotesTable.updatedAt));
   res.json(notes);
 });
-router25.post("/account/notes", async (req, res) => {
+router26.post("/account/notes", async (req, res) => {
   const userId = getUserId(res);
   const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
   const content = typeof req.body?.content === "string" ? req.body.content.trim() : "";
@@ -84270,7 +84593,7 @@ router25.post("/account/notes", async (req, res) => {
   const [note] = await db.select().from(userNotesTable).where(and(eq(userNotesTable.id, id), eq(userNotesTable.userId, userId)));
   res.status(201).json(note);
 });
-router25.patch("/account/notes/:id", async (req, res) => {
+router26.patch("/account/notes/:id", async (req, res) => {
   const userId = getUserId(res);
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) {
@@ -84306,7 +84629,7 @@ router25.patch("/account/notes/:id", async (req, res) => {
   const [note] = await db.select().from(userNotesTable).where(and(eq(userNotesTable.id, id), eq(userNotesTable.userId, userId)));
   res.json(note);
 });
-router25.delete("/account/notes/:id", async (req, res) => {
+router26.delete("/account/notes/:id", async (req, res) => {
   const userId = getUserId(res);
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) {
@@ -84321,12 +84644,12 @@ router25.delete("/account/notes/:id", async (req, res) => {
   await db.delete(userNotesTable).where(and(eq(userNotesTable.id, id), eq(userNotesTable.userId, userId)));
   res.json({ success: true });
 });
-router25.get("/account/saved", async (_req, res) => {
+router26.get("/account/saved", async (_req, res) => {
   const userId = getUserId(res);
   const saved = await db.select().from(savedMaterialsTable).where(eq(savedMaterialsTable.userId, userId)).orderBy(desc(savedMaterialsTable.savedAt));
   res.json(saved);
 });
-router25.post("/account/saved", async (req, res) => {
+router26.post("/account/saved", async (req, res) => {
   const userId = getUserId(res);
   const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
   const url2 = typeof req.body?.url === "string" ? req.body.url.trim() : "";
@@ -84344,7 +84667,7 @@ router25.post("/account/saved", async (req, res) => {
   const [saved] = await db.select().from(savedMaterialsTable).where(and(eq(savedMaterialsTable.id, id), eq(savedMaterialsTable.userId, userId)));
   res.status(201).json(saved);
 });
-router25.delete("/account/saved/:id", async (req, res) => {
+router26.delete("/account/saved/:id", async (req, res) => {
   const userId = getUserId(res);
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) {
@@ -84359,36 +84682,37 @@ router25.delete("/account/saved/:id", async (req, res) => {
   await db.delete(savedMaterialsTable).where(and(eq(savedMaterialsTable.id, id), eq(savedMaterialsTable.userId, userId)));
   res.json({ success: true });
 });
-var personal_space_default = router25;
+var personal_space_default = router26;
 
 // src/routes/index.ts
-var router26 = (0, import_express26.Router)();
-router26.use(health_default);
-router26.use(posts_default);
-router26.use(admin_default);
-router26.use(telegram_default);
-router26.use(livestream_default);
-router26.use(settings_default);
-router26.use(maintenance_default);
-router26.use(schedule_default);
-router26.use(articles_default);
-router26.use(forum_default);
-router26.use(storage_default);
-router26.use(banners_default);
-router26.use(auth_default);
-router26.use(stories_default);
-router26.use(comments_default);
-router26.use(reactions_default);
-router26.use(profile_default);
-router26.use(image_proxy_default);
-router26.use(upload_default);
-router26.use(gallery_default);
-router26.use(video_default);
-router26.use(hourly_news_default);
-router26.use(ticker_default);
-router26.use(afisha_default);
-router26.use(personal_space_default);
-var routes_default = router26;
+var router27 = (0, import_express27.Router)();
+router27.use(health_default);
+router27.use(posts_default);
+router27.use(admin_default);
+router27.use(telegram_default);
+router27.use(livestream_default);
+router27.use(settings_default);
+router27.use(maintenance_default);
+router27.use(schedule_default);
+router27.use(articles_default);
+router27.use(forum_default);
+router27.use(storage_default);
+router27.use(banners_default);
+router27.use(auth_default);
+router27.use(stories_default);
+router27.use(comments_default);
+router27.use(reactions_default);
+router27.use(material_feedback_default);
+router27.use(profile_default);
+router27.use(image_proxy_default);
+router27.use(upload_default);
+router27.use(gallery_default);
+router27.use(video_default);
+router27.use(hourly_news_default);
+router27.use(ticker_default);
+router27.use(afisha_default);
+router27.use(personal_space_default);
+var routes_default = router27;
 
 // ../../node_modules/.pnpm/node-telegram-bot-api@2.1.0/node_modules/node-telegram-bot-api/dist/types/schemas.js
 var UPDATE_TYPES = [
@@ -86375,7 +86699,7 @@ function activityLogger(req, res, next) {
 }
 
 // src/app.ts
-var app = (0, import_express27.default)();
+var app = (0, import_express28.default)();
 app.use(
   (0, import_pino_http.default)({
     logger,
@@ -86397,10 +86721,10 @@ app.use(
 );
 app.use((0, import_cors.default)());
 app.use((0, import_compression.default)());
-app.use(import_express27.default.json());
-app.use(import_express27.default.urlencoded({ extended: true }));
+app.use(import_express28.default.json());
+app.use(import_express28.default.urlencoded({ extended: true }));
 app.use(activityLogger);
-app.use("/uploads/afisha", import_express27.default.static(path5.resolve(process.cwd(), "uploads/afisha")));
+app.use("/uploads/afisha", import_express28.default.static(path5.resolve(process.cwd(), "uploads/afisha")));
 app.use("/api", routes_default);
 startRssFetcher();
 var app_default = app;

@@ -2,6 +2,7 @@ import { useParams, Link } from "wouter";
 import { ArrowLeft, ImageIcon, X } from "lucide-react";
 import { useGetGalleryFolder } from "@workspace/api-client-react";
 import { useState } from "react";
+import MaterialFeedback from "@/components/material-feedback";
 
 export default function GalleryFolder() {
   const { id } = useParams<{ id: string }>();
@@ -63,6 +64,7 @@ export default function GalleryFolder() {
               ))}
             </div>
           )}
+          <MaterialFeedback materialType="gallery" materialId={folderId} />
         </>
       )}
 

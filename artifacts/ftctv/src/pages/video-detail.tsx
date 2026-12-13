@@ -1,6 +1,7 @@
 import { useParams, Link } from "wouter";
 import { ArrowLeft } from "lucide-react";
 import { useGetVideo } from "@workspace/api-client-react";
+import MaterialFeedback from "@/components/material-feedback";
 
 export default function VideoDetail() {
   const { id } = useParams<{ id: string }>();
@@ -48,6 +49,7 @@ export default function VideoDetail() {
               <p className="text-sm text-muted-foreground whitespace-pre-wrap">{video.description}</p>
             </div>
           )}
+          <MaterialFeedback materialType="video" materialId={video.id} />
         </>
       )}
     </div>

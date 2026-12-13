@@ -3,6 +3,7 @@ import { Link, useParams } from "wouter";
 import { ChevronLeft, User, Calendar } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import DOMPurify from "dompurify";
+import MaterialFeedback from "@/components/material-feedback";
 
 export default function MediaArticleDetail() {
   const { id } = useParams<{ id: string }>();
@@ -86,6 +87,7 @@ export default function MediaArticleDetail() {
           }),
         }}
       />
+      <MaterialFeedback materialType="article" materialId={article.id} />
     </div>
   );
 }
