@@ -170,28 +170,38 @@
   }
 
   main h1 {
-    font-size: clamp(1.8rem, 7vw, 2.35rem);
-    line-height: 1.12;
-    letter-spacing: -0.04em;
-    overflow-wrap: anywhere;
+    font-size: clamp(1.5rem, 6vw, 2rem);
+    line-height: 1.16;
+    letter-spacing: -0.035em;
+    word-break: normal;
+    overflow-wrap: normal;
+    hyphens: none;
   }
 
   main h2 {
-    font-size: clamp(1.2rem, 5.2vw, 1.6rem);
-    line-height: 1.25;
-    letter-spacing: -0.025em;
-    overflow-wrap: anywhere;
+    font-size: clamp(1.125rem, 4.5vw, 1.45rem);
+    line-height: 1.28;
+    letter-spacing: -0.02em;
+    word-break: normal;
+    overflow-wrap: normal;
+    hyphens: none;
   }
 
   main h3 {
-    line-height: 1.28;
-    overflow-wrap: anywhere;
+    font-size: clamp(0.9rem, 3.8vw, 1.1rem);
+    line-height: 1.32;
+    letter-spacing: -0.01em;
+    word-break: normal;
+    overflow-wrap: normal;
+    hyphens: none;
   }
 
   main p,
   main li {
-    line-height: 1.55;
-    overflow-wrap: anywhere;
+    line-height: 1.5;
+    word-break: normal;
+    overflow-wrap: normal;
+    hyphens: none;
   }
 
   main img,

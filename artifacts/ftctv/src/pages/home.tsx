@@ -2,7 +2,7 @@ import { useGetPosts, useGetBanners, useGetArticles } from "@workspace/api-clien
 import StoriesReel from "@/components/stories-reel";
 import InfoTicker from "@/components/info-ticker";
 import { Link } from "wouter";
-import { MonitorPlay, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { MonitorPlay, ChevronLeft, ChevronRight, ExternalLink, FileText } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { formatDate } from "@/lib/format";
 import { getImageUrl } from "@/lib/image-url";
@@ -31,12 +31,13 @@ function BannerCarousel() {
 
   const activeIndex = idx % banners.length;
   const banner = banners[activeIndex];
+  const hasAdCopy = Boolean(banner.title?.trim() || banner.text?.trim());
   const duration = reduceMotion ? 0 : 0.8;
 
   return (
     <section
       className="w-full border-b border-border"
-      aria-label="Рекламные материалы"
+      aria-label="Баннеры и рекламные материалы"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -68,9 +69,12 @@ function BannerCarousel() {
               <div className="w-full h-full bg-gradient-to-br from-primary/30 to-zinc-900" />
             )}
 
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+            {hasAdCopy && <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />}
+            {!hasAdCopy && banner.link && (
+              <a href={banner.link} target="_blank" rel="noopener noreferrer" aria-label="Открыть баннер" className="absolute inset-0 z-[2]" />
+            )}
 
-            <motion.div
+            {hasAdCopy && <motion.div
               className="absolute bottom-0 left-0 right-0 p-3 md:p-5"
               initial={reduceMotion ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -92,7 +96,7 @@ function BannerCarousel() {
                   Подробнее <ExternalLink className="w-2.5 h-2.5" />
                 </a>
               )}
-            </motion.div>
+            </motion.div>}
           </motion.div>
         </AnimatePresence>
 
@@ -103,7 +107,7 @@ function BannerCarousel() {
                 key={item.id ?? index}
                 type="button"
                 onClick={() => setIdx(index)}
-                aria-label={`Показать рекламный материал ${index + 1} из ${banners.length}`}
+                aria-label={`Показать баннер ${index + 1} из ${banners.length}`}
                 aria-current={index === activeIndex ? "true" : undefined}
                 className={`w-1.5 h-1.5 rounded-full transition-all duration-500 ${index === activeIndex ? "bg-white w-4" : "bg-white/40 hover:bg-white/70"}`}
               />
@@ -246,6 +250,17 @@ export default function Home() {
                   href={`/media/articles/${article.id}`}
                   className="group flex flex-col flex-none snap-start w-[88%] sm:w-[48%] lg:w-[calc((100%-2.5rem)/3)] min-h-[230px] bg-card rounded-2xl overflow-hidden border border-border shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
                 >
+                  <div className="relative aspect-[16/9] max-h-44 w-full shrink-0 overflow-hidden bg-gradient-to-br from-primary/15 via-muted to-card">
+                    {article.mediaUrl && !(/\.(mp4|webm)/i.test(article.mediaUrl) || /type=video/i.test(article.mediaUrl)) ? (
+                      <img src={getImageUrl(article.mediaUrl)} alt={article.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-primary/70">
+                        {article.mediaUrl ? <MonitorPlay className="h-9 w-9" /> : <FileText className="h-9 w-9" />}
+                        <span className="text-[10px] font-bold uppercase tracking-[0.18em]">{article.mediaUrl ? "Видео" : "Статья"}</span>
+                      </div>
+                    )}
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+                  </div>
                   <div className="flex flex-col flex-grow p-4 md:p-5">
                     <div className="flex items-center gap-3 mb-3">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded">Редакция</span>

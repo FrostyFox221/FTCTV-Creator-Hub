@@ -55,8 +55,8 @@ export default function MediaArticles() {
                     )}
                   </div>
                 )}
-                <div className="p-6 flex-1 min-w-0">
-                  <h2 className="font-black text-lg uppercase tracking-wide leading-tight mb-3 group-hover:text-primary transition-colors">
+                <div className="p-4 md:p-6 flex-1 min-w-0">
+                  <h2 className="font-black text-base md:text-lg uppercase tracking-normal md:tracking-wide leading-tight mb-3 group-hover:text-primary transition-colors">
                     {article.title}
                   </h2>
                   <p className="text-sm text-muted-foreground line-clamp-2 mb-4">

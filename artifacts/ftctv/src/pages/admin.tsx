@@ -552,7 +552,7 @@ function BannersTab() {
   const { fetchWithToken } = useAdminFetch();
   const { toast } = useToast();
 
-  const emptyForm = { title: "", text: "", imageUrl: "", link: "", isEnabled: true, sortOrder: 0 };
+  const emptyForm = { mode: "advertisement" as "advertisement" | "image", title: "", text: "", imageUrl: "", link: "", isEnabled: true, sortOrder: 0 };
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [submitting, setSubmitting] = useState(false);
@@ -577,10 +577,14 @@ function BannersTab() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title) return;
+    if (form.mode === "advertisement" && !form.title.trim()) return;
+    if (form.mode === "image" && !form.imageUrl) {
+      toast({ title: "Загрузите изображение", description: "Для баннера без текста нужно добавить изображение." });
+      return;
+    }
     setSubmitting(true);
     try {
-      await fetchWithToken("/api/banners", { method: "POST", body: JSON.stringify({ ...form, text: form.text || undefined, imageUrl: form.imageUrl || undefined, link: form.link || undefined }) });
+      await fetchWithToken("/api/banners", { method: "POST", body: JSON.stringify({ title: form.mode === "advertisement" ? form.title.trim() : "", text: form.mode === "advertisement" ? form.text || undefined : undefined, imageUrl: form.imageUrl || undefined, link: form.link || undefined, isEnabled: form.isEnabled, sortOrder: form.sortOrder }) });
       toast({ title: "Баннер добавлен" });
       setForm(emptyForm);
       setShowForm(false);
@@ -593,9 +597,14 @@ function BannersTab() {
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingBanner) return;
+    if (editingBanner.mode === "advertisement" && !editingBanner.title.trim()) return;
+    if (editingBanner.mode === "image" && !editingBanner.imageUrl) {
+      toast({ title: "Загрузите изображение", description: "Для баннера без текста нужно добавить изображение." });
+      return;
+    }
     setSaving(true);
     try {
-      await fetchWithToken(`/api/banners/${editingBanner.id}`, { method: "PUT", body: JSON.stringify({ title: editingBanner.title, text: editingBanner.text || undefined, imageUrl: editingBanner.imageUrl || undefined, link: editingBanner.link || undefined, isEnabled: editingBanner.isEnabled, sortOrder: editingBanner.sortOrder }) });
+      await fetchWithToken(`/api/banners/${editingBanner.id}`, { method: "PUT", body: JSON.stringify({ title: editingBanner.mode === "advertisement" ? editingBanner.title.trim() : "", text: editingBanner.mode === "advertisement" ? editingBanner.text || undefined : undefined, imageUrl: editingBanner.imageUrl || undefined, link: editingBanner.link || undefined, isEnabled: editingBanner.isEnabled, sortOrder: editingBanner.sortOrder }) });
       toast({ title: "Баннер обновлён" });
       setEditingBanner(null);
       refetch();
@@ -650,7 +659,7 @@ function BannersTab() {
             <button type="button" onClick={() => setEditingBanner(null)} className="text-muted-foreground hover:text-foreground text-sm">Закрыть</button>
           </div>
           <BannerForm
-            f={{ title: editingBanner.title, text: editingBanner.text, imageUrl: editingBanner.imageUrl, link: editingBanner.link, isEnabled: editingBanner.isEnabled, sortOrder: editingBanner.sortOrder }}
+            f={{ mode: editingBanner.mode, title: editingBanner.title, text: editingBanner.text, imageUrl: editingBanner.imageUrl, link: editingBanner.link, isEnabled: editingBanner.isEnabled, sortOrder: editingBanner.sortOrder }}
             set={(v) => setEditingBanner({ ...editingBanner, ...v })}
             onSubmit={handleSaveEdit}
             loading={saving}
@@ -677,7 +686,7 @@ function BannersTab() {
                   {b.imageUrl ? <img src={b.imageUrl} alt={b.title} className="w-full h-full object-cover" onError={e => { (e.target as HTMLImageElement).style.opacity = "0.3"; }} /> : <Image className="w-5 h-5 text-muted-foreground/40" />}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-bold text-sm truncate">{b.title}</p>
+                  <p className="font-bold text-sm truncate">{b.title?.trim() || "Баннер без надписи"}</p>
                   {b.text && <p className="text-xs text-muted-foreground truncate">{b.text}</p>}
                   {b.link && <p className="text-xs text-primary truncate">{b.link}</p>}
                   <div className="flex items-center gap-2 mt-1">
@@ -689,7 +698,7 @@ function BannersTab() {
                   <Button variant="ghost" size="icon" onClick={() => toggleEnabled(b.id, !b.isEnabled)} className="h-8 w-8 text-muted-foreground hover:text-foreground rounded-full" title={b.isEnabled ? "Отключить" : "Включить"}>
                     <span className="text-base">{b.isEnabled ? "⏸" : "▶"}</span>
                   </Button>
-                  <Button variant="ghost" size="icon" onClick={() => setEditingBanner({ id: b.id, title: b.title, text: b.text ?? "", imageUrl: b.imageUrl ?? "", link: b.link ?? "", isEnabled: b.isEnabled ?? true, sortOrder: b.sortOrder ?? 0 })} className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full">
+                  <Button variant="ghost" size="icon" onClick={() => setEditingBanner({ id: b.id, mode: b.title?.trim() ? "advertisement" : "image", title: b.title ?? "", text: b.text ?? "", imageUrl: b.imageUrl ?? "", link: b.link ?? "", isEnabled: b.isEnabled ?? true, sortOrder: b.sortOrder ?? 0 })} className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full">
                     <Edit2 className="w-4 h-4" />
                   </Button>
                   <Button variant="ghost" size="icon" onClick={() => handleDelete(b.id)} className="h-8 w-8 text-destructive/50 hover:text-destructive hover:bg-destructive/10 rounded-full">
@@ -706,7 +715,7 @@ function BannersTab() {
 }
 
 // BannerForm — must be defined OUTSIDE BannersTab to avoid remount on every keystroke
-type BannerFormData = { title: string; text: string; imageUrl: string; link: string; isEnabled: boolean; sortOrder: number };
+type BannerFormData = { mode: "advertisement" | "image"; title: string; text: string; imageUrl: string; link: string; isEnabled: boolean; sortOrder: number };
 function BannerForm({ f, set, onSubmit, loading, btnLabel, onUpload, isUploading, progress }: {
   f: BannerFormData;
   set: (v: BannerFormData) => void;
@@ -718,23 +727,37 @@ function BannerForm({ f, set, onSubmit, loading, btnLabel, onUpload, isUploading
   progress: number;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const isImageOnly = f.mode === "image";
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="flex flex-col gap-2">
-          <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Заголовок *</label>
-          <Input placeholder="Заголовок баннера" value={f.title} onChange={e => set({ ...f, title: e.target.value })} required />
+      <fieldset className="flex flex-col gap-2">
+        <legend className="font-bold uppercase text-xs text-muted-foreground tracking-wider mb-2">Тип размещения</legend>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition-colors ${!isImageOnly ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"}`}>
+            <input type="radio" name="banner-display-mode" checked={!isImageOnly} onChange={() => set({ ...f, mode: "advertisement" })} className="mt-1 accent-primary" />
+            <span><span className="block text-sm font-semibold">Рекламный материал</span><span className="mt-1 block text-xs text-muted-foreground">Показывает метку «Реклама» и текст объявления.</span></span>
+          </label>
+          <label className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition-colors ${isImageOnly ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40"}`}>
+            <input type="radio" name="banner-display-mode" checked={isImageOnly} onChange={() => set({ ...f, mode: "image", title: "", text: "" })} className="mt-1 accent-primary" />
+            <span><span className="block text-sm font-semibold">Обычный баннер</span><span className="mt-1 block text-xs text-muted-foreground">Только изображение — без метки, заголовка и описания.</span></span>
+          </label>
         </div>
+      </fieldset>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {!isImageOnly && <div className="flex flex-col gap-2">
+          <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Заголовок объявления *</label>
+          <Input placeholder="Заголовок рекламного материала" value={f.title} onChange={e => set({ ...f, title: e.target.value })} required />
+        </div>}
         <div className="flex flex-col gap-2">
           <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Ссылка (необязательно)</label>
           <Input placeholder="https://..." value={f.link} onChange={e => set({ ...f, link: e.target.value })} />
         </div>
-        <div className="flex flex-col gap-2 md:col-span-2">
-          <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Текст (необязательно)</label>
+        {!isImageOnly && <div className="flex flex-col gap-2 md:col-span-2">
+          <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Текст объявления (необязательно)</label>
           <Input placeholder="Краткое описание" value={f.text} onChange={e => set({ ...f, text: e.target.value })} />
-        </div>
+        </div>}
         <div className="flex flex-col gap-2 md:col-span-2">
-          <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Фоновое изображение</label>
+          <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">{isImageOnly ? "Изображение *" : "Фоновое изображение (необязательно)"}</label>
           {f.imageUrl ? (
             <div className="flex items-start gap-3">
               <img src={f.imageUrl} alt="preview" className="h-24 w-auto rounded-lg object-cover border border-border max-w-xs" onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
@@ -753,6 +776,7 @@ function BannerForm({ f, set, onSubmit, loading, btnLabel, onUpload, isUploading
             </Button>
           )}
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={e => onUpload(e.target.files)} />
+          {isImageOnly && <p className="text-xs text-muted-foreground">Для обычного баннера изображение обязательно; ссылка — по желанию.</p>}
         </div>
         <div className="flex flex-col gap-2">
           <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Порядок сортировки</label>
@@ -766,7 +790,7 @@ function BannerForm({ f, set, onSubmit, loading, btnLabel, onUpload, isUploading
         </div>
       </div>
       <div className="flex justify-end pt-2">
-        <Button type="submit" disabled={loading || isUploading} className="uppercase font-bold tracking-wider text-xs rounded-full">
+        <Button type="submit" disabled={loading || isUploading || (isImageOnly && !f.imageUrl) || (!isImageOnly && !f.title.trim())} className="uppercase font-bold tracking-wider text-xs rounded-full">
           {loading ? "Сохранение..." : btnLabel}
         </Button>
       </div>
