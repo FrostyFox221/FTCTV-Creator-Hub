@@ -185,6 +185,14 @@ export interface ScheduleItem {
   genre?: string | null;
   /** @nullable */
   date?: string | null;
+  /** @nullable YYYY-MM-DD, null means weekly template */
+  scheduleDate?: string | null;
+  /** @nullable linked program archive record */
+  programId?: number | null;
+  /** @nullable whether the linked program page is public */
+  programPublished?: boolean | null;
+  /** @nullable age mark from linked program */
+  programAgeRating?: string | null;
   isPremiere: boolean;
   isLiveShow: boolean;
   /** @nullable */
@@ -202,6 +210,10 @@ export interface ScheduleItemInput {
   genre?: string | null;
   /** @nullable */
   date?: string | null;
+  /** @nullable YYYY-MM-DD, null means weekly template */
+  scheduleDate?: string | null;
+  /** @nullable linked program archive record */
+  programId?: number | null;
   isPremiere?: boolean;
   isLiveShow?: boolean;
   /** @nullable */

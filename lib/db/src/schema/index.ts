@@ -2,6 +2,7 @@ export * from "./posts";
 export * from "./settings";
 export * from "./livestream";
 export * from "./schedule";
+export * from "./programs";
 export * from "./articles";
 export * from "./forum";
 export * from "./banners";

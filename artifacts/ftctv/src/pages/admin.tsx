@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/format";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Settings, Radio, MessageCircle, FileText, Lock, Calendar, Upload, Edit2, Star, Image, WrenchIcon, CircleDot, FolderOpen, Users, Film, ListVideo, ChevronUp, ChevronDown, X, Ticket } from "lucide-react";
+import { Plus, Trash2, Settings, Radio, MessageCircle, FileText, Lock, Calendar, Upload, Edit2, Star, Image, WrenchIcon, CircleDot, FolderOpen, Users, Film, ListVideo, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, X, Ticket } from "lucide-react";
 import { useUpload } from "@workspace/object-storage-web/use-upload";
 import { MAX_UPLOAD_BYTES } from "@workspace/object-storage-web/limits";
 import { getUploadAuthorization } from "@workspace/object-storage-web/auth";
@@ -99,6 +99,7 @@ export default function Admin() {
     { id: "banners", label: "Реклама", icon: Image, visible: isAdmin },
     { id: "stories", label: "Истории", icon: CircleDot, visible: canEdit },
     { id: "schedule", label: "Программа передач", icon: Calendar, visible: canEdit },
+    { id: "programs", label: "Архив программ", icon: Film, visible: canEdit },
     { id: "live", label: "Прямой эфир", icon: Radio, visible: isAdmin },
     { id: "telegram", label: "Telegram", icon: MessageCircle, visible: isAdmin },
     { id: "maintenance", label: "Профилактика", icon: WrenchIcon, visible: isAdmin },
@@ -173,6 +174,7 @@ export default function Admin() {
           {isAdmin && <TabsContent value="banners" className="m-0 p-0"><BannersTab /></TabsContent>}
           {canEdit && <TabsContent value="stories" className="m-0 p-0"><StoriesTab /></TabsContent>}
           {canEdit && <TabsContent value="schedule" className="m-0 p-0"><ScheduleTab /></TabsContent>}
+          {canEdit && <TabsContent value="programs" className="m-0 p-0"><ProgramsTab /></TabsContent>}
           {isAdmin && <TabsContent value="live" className="m-0 p-0"><LiveTab /></TabsContent>}
           {isAdmin && <TabsContent value="telegram" className="m-0 p-0"><TelegramTab /></TabsContent>}
           {isAdmin && <TabsContent value="maintenance" className="m-0 p-0"><MaintenanceTab /></TabsContent>}
@@ -799,11 +801,32 @@ function BannerForm({ f, set, onSubmit, loading, btnLabel, onUpload, isUploading
 }
 
 const DAYS = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
+const MONTHS_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+
+function scheduleSiteToday(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Vladivostok", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const get = (type: string) => Number(parts.find(part => part.type === type)?.value);
+  return new Date(get("year"), get("month") - 1, get("day"), 12);
+}
+function scheduleISO(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+function scheduleDateFromISO(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day, 12);
+}
+function scheduleWeekday(date: Date) { return (date.getDay() + 6) % 7; }
+function scheduleDateText(date: Date) { return `${DAYS[scheduleWeekday(date)]}, ${date.getDate()} ${MONTHS_GEN[date.getMonth()]}`; }
 
 interface ScheduleFormData {
   dayOfWeek: number; timeSlot: string; title: string; genre: string;
-  date: string; imageUrl: string; isPremiere: boolean; isLiveShow: boolean;
+  date: string; scheduleDate: string; programId: string; imageUrl: string; isPremiere: boolean; isLiveShow: boolean;
 }
+type AdminScheduleItem = {
+  id: number; dayOfWeek: number; timeSlot: string; title: string; genre?: string | null;
+  description?: string | null; date?: string | null; scheduleDate?: string | null; programId?: number | null;
+  imageUrl?: string | null; isPremiere?: boolean; isLiveShow?: boolean;
+};
 
 function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload }: {
   f: ScheduleFormData; set: (v: ScheduleFormData) => void;
@@ -811,13 +834,18 @@ function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload }
   onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <div className="flex flex-col gap-2">
-        <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">День недели</label>
+        <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Конкретная дата эфира</label>
+        <Input type="date" value={f.scheduleDate} onChange={(e) => set({ ...f, scheduleDate: e.target.value, dayOfWeek: e.target.value ? scheduleWeekday(scheduleDateFromISO(e.target.value)) : f.dayOfWeek })} />
+        <p className="text-[11px] text-muted-foreground">Запись появится только в выбранный день. Очистите дату, чтобы создать недельный шаблон.</p>
+      </div>
+      {!f.scheduleDate && <div className="flex flex-col gap-2">
+        <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">День недели для шаблона</label>
         <select value={f.dayOfWeek} onChange={(e) => set({ ...f, dayOfWeek: Number(e.target.value) })} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
           {DAYS.map((d, i) => <option key={i} value={i}>{d}</option>)}
         </select>
-      </div>
+      </div>}
       <div className="flex flex-col gap-2">
         <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Время начала</label>
         <Input type="time" value={f.timeSlot} onChange={(e) => set({ ...f, timeSlot: e.target.value })} required />
@@ -831,8 +859,8 @@ function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload }
         <Input placeholder="Например: Информационная" value={f.genre} onChange={(e) => set({ ...f, genre: e.target.value })} />
       </div>
       <div className="flex flex-col gap-2">
-        <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Дата выхода (необязательно)</label>
-        <Input placeholder="Например: 12 июля 2026" value={f.date} onChange={(e) => set({ ...f, date: e.target.value })} />
+        <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Подпись выпуска (необязательно)</label>
+        <Input placeholder="Например: Новый выпуск" value={f.date} onChange={(e) => set({ ...f, date: e.target.value })} />
       </div>
       <div className="flex flex-col gap-2 md:col-span-2">
         <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Картинка программы (необязательно)</label>
@@ -848,216 +876,261 @@ function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload }
             <Upload className="w-4 h-4" /> Загрузить изображение
           </Button>
         )}
-        {isUploading && (
-          <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
-            <div className="bg-primary h-2 transition-all" style={{ width: `${progress}%` }} />
-          </div>
-        )}
+        {isUploading && <div className="w-full bg-muted rounded-full h-2 overflow-hidden"><div className="bg-primary h-2 transition-all" style={{ width: `${progress}%` }} /></div>}
       </div>
-      <div className="flex items-center gap-6 pt-2">
-        <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input type="checkbox" checked={f.isPremiere} onChange={e => set({ ...f, isPremiere: e.target.checked })} className="w-4 h-4 accent-amber-500" />
-          <Star className="w-3.5 h-3.5 text-amber-500" />
-          <span className="text-xs font-bold uppercase tracking-wider">Премьера</span>
-        </label>
-        <label className="flex items-center gap-2 cursor-pointer select-none">
-          <input type="checkbox" checked={f.isLiveShow} onChange={e => set({ ...f, isLiveShow: e.target.checked })} className="w-4 h-4 accent-red-500" />
-          <Radio className="w-3.5 h-3.5 text-red-500" />
-          <span className="text-xs font-bold uppercase tracking-wider">Прямой эфир</span>
-        </label>
+      <div className="flex items-center gap-6 pt-2 md:col-span-2">
+        <label className="flex items-center gap-2 cursor-pointer select-none"><input type="checkbox" checked={f.isPremiere} onChange={e => set({ ...f, isPremiere: e.target.checked })} className="w-4 h-4 accent-amber-500" /><Star className="w-3.5 h-3.5 text-amber-500" /><span className="text-xs font-bold uppercase tracking-wider">Премьера</span></label>
+        <label className="flex items-center gap-2 cursor-pointer select-none"><input type="checkbox" checked={f.isLiveShow} onChange={e => set({ ...f, isLiveShow: e.target.checked })} className="w-4 h-4 accent-red-500" /><Radio className="w-3.5 h-3.5 text-red-500" /><span className="text-xs font-bold uppercase tracking-wider">Прямой эфир</span></label>
       </div>
     </div>
   );
+}
+
+function ScheduleProgramPicker({ items, value, onChange }: { items: ProgramArchiveItem[]; value: string; onChange: (item: ProgramArchiveItem | null) => void }) {
+  return <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Выбрать карточку из архива (необязательно)</label><select value={value} onChange={event => onChange(items.find(item => String(item.id) === event.target.value) ?? null)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="">Без карточки из архива</option>{items.map(item => <option key={item.id} value={item.id}>{item.title}{item.ageRating ? ` · ${item.ageRating}` : ""}</option>)}</select><p className="text-[11px] text-muted-foreground">При выборе подставим название, жанр и постер. Связь сохранится для повторного использования.</p></div>;
 }
 
 function ScheduleTab() {
-  const { data: items, refetch } = useGetSchedule({ query: { queryKey: ["admin_schedule"] } });
+  const { data: rawItems, refetch } = useGetSchedule({ query: { queryKey: ["admin_schedule"] } });
+  const items = (rawItems ?? []) as AdminScheduleItem[];
   const { fetchWithToken } = useAdminFetch();
   const { toast } = useToast();
-
-  const emptyForm: ScheduleFormData = { dayOfWeek: 0, timeSlot: "", title: "", genre: "", date: "", imageUrl: "", isPremiere: false, isLiveShow: false };
+  const today = scheduleSiteToday();
+  const [selectedDate, setSelectedDate] = useState(() => scheduleISO(today));
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState<ScheduleFormData>(emptyForm);
+  const [form, setForm] = useState<ScheduleFormData>(() => ({ dayOfWeek: scheduleWeekday(today), timeSlot: "", title: "", genre: "", date: "", scheduleDate: scheduleISO(today), programId: "", imageUrl: "", isPremiere: false, isLiveShow: false }));
   const [submitting, setSubmitting] = useState(false);
-  const [editingItem, setEditingItem] = useState<null | { id: number } & ScheduleFormData>(null);
+  const [editingItem, setEditingItem] = useState<null | ({ id: number } & ScheduleFormData)>(null);
   const [saving, setSaving] = useState(false);
-
+  const [archivePrograms, setArchivePrograms] = useState<ProgramArchiveItem[]>([]);
   const createFileRef = useRef<HTMLInputElement>(null);
-  const { uploadFile: createUpload, isUploading: createUploading, progress: createProgress } = useUpload();
-  const handleCreateUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
-    try {
-      const res = await createUpload(file);
-      if (!res) throw new Error("Загрузка не удалась");
-      setForm(prev => ({ ...prev, imageUrl: `/api/storage${res.objectPath}` }));
-      toast({ title: "Изображение загружено" });
-    } catch (err: any) { toast({ title: "Ошибка загрузки", description: err.message, variant: "destructive" }); }
-  };
-
   const editFileRef = useRef<HTMLInputElement>(null);
+  const { uploadFile: createUpload, isUploading: createUploading, progress: createProgress } = useUpload();
   const { uploadFile: editUpload, isUploading: editUploading, progress: editProgress } = useUpload();
-  const handleEditUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => { fetchWithToken<ProgramArchiveItem[]>("/api/programs/admin").then(setArchivePrograms).catch(() => setArchivePrograms([])); }, [fetchWithToken]);
+  const dateStart = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
+  const dates = Array.from({ length: 14 }, (_, i) => { const d = new Date(dateStart); d.setDate(d.getDate() + i); return { date: d, iso: scheduleISO(d) }; });
+  const selected = scheduleDateFromISO(selectedDate);
+  const weekday = scheduleWeekday(selected);
+  const exactItems = items.filter(item => item.scheduleDate === selectedDate);
+  const recurringItems = items.filter(item => !item.scheduleDate && item.dayOfWeek === weekday);
+  const exactTimes = new Set(exactItems.map(item => item.timeSlot));
+  const dayItems = [...recurringItems.filter(item => !exactTimes.has(item.timeSlot)), ...exactItems].sort((a, b) => a.timeSlot.localeCompare(b.timeSlot));
+
+  const onSelectedDate = (iso: string) => {
+    setSelectedDate(iso);
+    if (showForm && !editingItem) setForm(prev => ({ ...prev, scheduleDate: iso, dayOfWeek: scheduleWeekday(scheduleDateFromISO(iso)) }));
+  };
+  const uploadImage = async (e: React.ChangeEvent<HTMLInputElement>, isEdit: boolean) => {
     const file = e.target.files?.[0]; if (!file) return;
     try {
-      const res = await editUpload(file);
-      if (!res) throw new Error("Загрузка не удалась");
-      setEditingItem(prev => prev ? { ...prev, imageUrl: `/api/storage${res.objectPath}` } : prev);
+      const result = await (isEdit ? editUpload(file) : createUpload(file));
+      if (!result) throw new Error("Загрузка не удалась");
+      const imageUrl = `/api/storage${result.objectPath}`;
+      if (isEdit) setEditingItem(prev => prev ? { ...prev, imageUrl } : prev);
+      else setForm(prev => ({ ...prev, imageUrl }));
       toast({ title: "Изображение загружено" });
-    } catch (err: any) { toast({ title: "Ошибка загрузки", description: err.message, variant: "destructive" }); }
+    } catch (error: any) { toast({ title: "Ошибка загрузки", description: error.message, variant: "destructive" }); }
   };
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.timeSlot || !form.title) return;
+  const createItem = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!form.timeSlot || !form.title.trim()) return;
     setSubmitting(true);
+    const scheduleDate = form.scheduleDate || null;
+    const dayOfWeek = scheduleDate ? scheduleWeekday(scheduleDateFromISO(scheduleDate)) : form.dayOfWeek;
     try {
-      await fetchWithToken("/api/schedule", {
-        method: "POST",
-        body: JSON.stringify({ ...form, genre: form.genre || undefined, date: form.date || undefined, imageUrl: form.imageUrl || undefined }),
-      });
+      await fetchWithToken("/api/schedule", { method: "POST", body: JSON.stringify({ ...form, dayOfWeek, scheduleDate, programId: form.programId ? Number(form.programId) : null, genre: form.genre || null, date: form.date || null, imageUrl: form.imageUrl || null }) });
       toast({ title: "Программа добавлена" });
-      setForm(emptyForm);
-      setShowForm(false);
+      setForm({ dayOfWeek, timeSlot: "", title: "", genre: "", date: "", scheduleDate: scheduleDate ?? "", programId: "", imageUrl: "", isPremiere: false, isLiveShow: false });
       refetch();
-    } catch (e: any) {
-      toast({ title: "Ошибка", description: e.message, variant: "destructive" });
-    } finally {
-      setSubmitting(false);
-    }
+    } catch (error: any) { toast({ title: "Ошибка", description: error.message, variant: "destructive" }); }
+    finally { setSubmitting(false); }
   };
-
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingItem) return;
+  const saveItem = async (event: React.FormEvent) => {
+    event.preventDefault(); if (!editingItem) return;
     setSaving(true);
+    const scheduleDate = editingItem.scheduleDate || null;
+    const dayOfWeek = scheduleDate ? scheduleWeekday(scheduleDateFromISO(scheduleDate)) : editingItem.dayOfWeek;
     try {
-      await fetchWithToken(`/api/schedule/${editingItem.id}`, {
-        method: "PUT",
-        body: JSON.stringify({ dayOfWeek: editingItem.dayOfWeek, timeSlot: editingItem.timeSlot, title: editingItem.title, genre: editingItem.genre || undefined, date: editingItem.date || undefined, isPremiere: editingItem.isPremiere, isLiveShow: editingItem.isLiveShow, imageUrl: editingItem.imageUrl || undefined }),
-      });
-      toast({ title: "Программа обновлена" });
-      setEditingItem(null);
-      refetch();
-    } catch (e: any) {
-      toast({ title: "Ошибка", description: e.message, variant: "destructive" });
-    } finally {
-      setSaving(false);
-    }
+      await fetchWithToken(`/api/schedule/${editingItem.id}`, { method: "PUT", body: JSON.stringify({ ...editingItem, dayOfWeek, scheduleDate, programId: editingItem.programId ? Number(editingItem.programId) : null, genre: editingItem.genre || null, date: editingItem.date || null, imageUrl: editingItem.imageUrl || null }) });
+      toast({ title: "Программа обновлена" }); setEditingItem(null); refetch();
+    } catch (error: any) { toast({ title: "Ошибка", description: error.message, variant: "destructive" }); }
+    finally { setSaving(false); }
   };
-
-  const handleDelete = async (id: number) => {
+  const deleteItem = async (id: number) => {
     if (!confirm("Удалить программу?")) return;
-    try {
-      await fetchWithToken(`/api/schedule/${id}`, { method: "DELETE" });
-      toast({ title: "Программа удалена" });
-      refetch();
-    } catch (e: any) {
-      toast({ title: "Ошибка", description: e.message, variant: "destructive" });
-    }
+    try { await fetchWithToken(`/api/schedule/${id}`, { method: "DELETE" }); toast({ title: "Программа удалена" }); refetch(); }
+    catch (error: any) { toast({ title: "Ошибка", description: error.message, variant: "destructive" }); }
   };
-
-  // Вычисляем дату каждого дня текущей недели (Пн–Вс)
-  const weekDates = (() => {
-    const today = new Date();
-    const jsDay = today.getDay(); // 0=Вс, 1=Пн...
-    const mondayOffset = jsDay === 0 ? -6 : 1 - jsDay;
-    const monday = new Date(today);
-    monday.setDate(today.getDate() + mondayOffset);
-    return DAYS.map((_, idx) => {
-      const d = new Date(monday);
-      d.setDate(monday.getDate() + idx);
-      return d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
-    });
-  })();
-
-  const byDay = DAYS.map((name, idx) => ({
-    name,
-    date: weekDates[idx],
-    items: (items ?? []).filter((i) => i.dayOfWeek === idx).sort((a, b) => a.timeSlot.localeCompare(b.timeSlot)),
-  }));
+  const edit = (item: AdminScheduleItem) => setEditingItem({ id: item.id, dayOfWeek: item.dayOfWeek, timeSlot: item.timeSlot, title: item.title, genre: item.genre ?? "", date: item.date ?? "", scheduleDate: item.scheduleDate ?? "", programId: item.programId ? String(item.programId) : "", imageUrl: item.imageUrl ?? "", isPremiere: !!item.isPremiere, isLiveShow: !!item.isLiveShow });
+  const dateForm = (value: ScheduleFormData | (ScheduleFormData & { id: number }), set: (next: ScheduleFormData) => void, fileRef: React.RefObject<HTMLInputElement | null>, isEdit: boolean) => (
+    <ScheduleFormFields f={value} set={set} fileRef={fileRef} isUploading={isEdit ? editUploading : createUploading} progress={isEdit ? editProgress : createProgress} onUpload={e => void uploadImage(e, isEdit)} />
+  );
 
   return (
     <div className="flex flex-col">
-      <div className="p-6 border-b flex justify-between items-center bg-secondary/30">
-        <h2 className="text-xl font-bold uppercase tracking-tight">Программа передач</h2>
-        <Button onClick={() => { setShowForm(!showForm); setEditingItem(null); }} className="uppercase font-bold tracking-wider text-xs rounded-full gap-1">
-          {showForm ? "Отмена" : <><Plus className="w-4 h-4" /> Добавить программу</>}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-secondary/30 p-5 sm:p-6">
+        <div><h2 className="text-xl font-bold uppercase tracking-tight">Программа передач</h2><p className="mt-1 text-xs text-muted-foreground">Планирование по датам · окно на 14 дней · недельные шаблоны сохранены</p></div>
+        <Button onClick={() => { setShowForm(v => !v); setEditingItem(null); if (!showForm) setForm({ dayOfWeek: weekday, timeSlot: "", title: "", genre: "", date: "", scheduleDate: selectedDate, programId: "", imageUrl: "", isPremiere: false, isLiveShow: false }); }} className="gap-1 rounded-full text-xs font-bold uppercase tracking-wider">
+          {showForm ? "Отмена" : <><Plus className="h-4 w-4" /> Добавить в этот день</>}
         </Button>
       </div>
 
-      {showForm && (
-        <form onSubmit={handleCreate} className="p-6 border-b bg-card flex flex-col gap-4 animate-in slide-in-from-top-4">
-          <ScheduleFormFields f={form} set={setForm} fileRef={createFileRef} isUploading={createUploading} progress={createProgress} onUpload={handleCreateUpload} />
-          <div className="flex justify-end pt-2">
-            <Button type="submit" disabled={submitting || createUploading} className="uppercase font-bold tracking-wider">
-              {submitting ? "Сохранение..." : "Добавить"}
-            </Button>
-          </div>
-        </form>
-      )}
+      <div className="border-b bg-card px-4 py-4 sm:px-6">
+        <div className="mb-3 flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-muted-foreground">Выберите дату</p><p className="mt-1 text-sm font-bold">{scheduleDateText(selected)}</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{exactItems.length} по дате · {recurringItems.length} из шаблона</span></div>
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {dates.map(({ date, iso }) => <button key={iso} type="button" onClick={() => onSelectedDate(iso)} className={`flex min-w-[66px] shrink-0 flex-col items-center rounded-xl border px-2 py-2 transition ${iso === selectedDate ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-background hover:border-primary/40"}`}>
+            <span className={`text-[9px] font-bold uppercase ${iso === selectedDate ? "text-primary-foreground/75" : "text-muted-foreground"}`}>{DAYS[scheduleWeekday(date)].slice(0, 2)}</span><span className="mt-1 text-lg font-black leading-none">{date.getDate()}</span><span className={`mt-1 text-[9px] ${iso === selectedDate ? "text-primary-foreground/75" : "text-muted-foreground"}`}>{date.toLocaleDateString("ru-RU", { month: "short" }).replace(".", "")}</span>
+          </button>)}
+        </div>
+      </div>
 
-      {editingItem && (
-        <form onSubmit={handleSaveEdit} className="p-6 border-b bg-primary/5 border-primary/20 flex flex-col gap-4 animate-in slide-in-from-top-4">
-          <div className="flex items-center justify-between mb-2">
-            <label className="font-bold uppercase text-xs text-primary tracking-wider">Редактирование программы #{editingItem.id}</label>
-            <button type="button" onClick={() => setEditingItem(null)} className="text-muted-foreground hover:text-foreground text-sm">Закрыть</button>
-          </div>
-          <ScheduleFormFields
-            f={{ dayOfWeek: editingItem.dayOfWeek, timeSlot: editingItem.timeSlot, title: editingItem.title, genre: editingItem.genre, date: editingItem.date, imageUrl: editingItem.imageUrl, isPremiere: editingItem.isPremiere, isLiveShow: editingItem.isLiveShow }}
-            set={(v) => setEditingItem({ ...editingItem, ...v })}
-            fileRef={editFileRef} isUploading={editUploading} progress={editProgress} onUpload={handleEditUpload}
-          />
-          <div className="flex justify-end pt-2">
-            <Button type="submit" disabled={saving || editUploading} className="uppercase font-bold tracking-wider">
-              {saving ? "Сохранение..." : "Сохранить"}
-            </Button>
-          </div>
-        </form>
-      )}
+      {showForm && <form onSubmit={createItem} className="flex animate-in slide-in-from-top-4 flex-col gap-4 border-b bg-card p-5 sm:p-6">
+        <div><h3 className="font-bold">Новая передача</h3><p className="text-xs text-muted-foreground">Будет добавлена на {scheduleDateText(scheduleDateFromISO(form.scheduleDate || selectedDate))}, если не выбран шаблон недели.</p></div>
+        <ScheduleProgramPicker items={archivePrograms} value={form.programId} onChange={program => setForm(prev => ({ ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, genre: program?.genre ?? prev.genre, imageUrl: program?.posterUrl ?? prev.imageUrl }))} />
+        {dateForm(form, setForm, createFileRef, false)}
+        <div className="flex justify-end"><Button type="submit" disabled={submitting || createUploading || !form.title.trim()} className="font-bold">{submitting ? "Сохранение…" : "Добавить в сетку"}</Button></div>
+      </form>}
 
-      <div className="p-6 grid gap-4 md:grid-cols-2">
-        {byDay.map(({ name, date: dayDate, items }) => (
-          <div key={name} className="rounded-xl border border-border bg-background overflow-hidden">
-            <div className="px-4 py-3 bg-secondary/40 border-b flex items-baseline gap-2">
-              <h3 className="font-black text-xs uppercase tracking-widest">{name}</h3>
-              <span className="text-[10px] text-muted-foreground font-medium">— {dayDate}</span>
-            </div>
-            {items.length === 0 ? (
-              <p className="text-xs text-muted-foreground p-4">Нет программ</p>
-            ) : (
-              <div className="divide-y">
-                {items.map((item) => (
-                  <div key={item.id} className={`flex items-center justify-between px-4 py-3 group hover:bg-muted/30 transition-colors ${item.isPremiere ? 'bg-amber-50 dark:bg-amber-500/5' : item.isLiveShow ? 'bg-red-50 dark:bg-red-500/5' : ''}`}>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs font-bold text-primary min-w-[40px]">{item.timeSlot}</span>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-sm font-semibold leading-tight">{item.title}</p>
-                          {item.isPremiere && <Star className="w-3 h-3 text-amber-500 fill-amber-500" />}
-                          {item.isLiveShow && <Radio className="w-3 h-3 text-red-500" />}
-                        </div>
-                        {item.genre && <p className="text-xs text-muted-foreground">{item.genre}</p>}
-                        {item.date && <p className="text-[10px] text-muted-foreground/70">{item.date}</p>}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Button variant="ghost" size="icon" onClick={() => setEditingItem({ id: item.id, dayOfWeek: item.dayOfWeek, timeSlot: item.timeSlot, title: item.title, genre: item.genre ?? "", date: (item as any).date ?? "", imageUrl: (item as any).imageUrl ?? "", isPremiere: item.isPremiere ?? false, isLiveShow: item.isLiveShow ?? false })} className="h-7 w-7 text-primary/60 hover:text-primary hover:bg-primary/10 rounded-full">
-                        <Edit2 className="w-3 h-3" />
-                      </Button>
-                      <Button variant="ghost" size="icon" onClick={() => handleDelete(item.id)} className="h-7 w-7 text-destructive/50 hover:text-destructive hover:bg-destructive/10 rounded-full">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
+      {editingItem && <form onSubmit={saveItem} className="flex animate-in slide-in-from-top-4 flex-col gap-4 border-b border-primary/20 bg-primary/5 p-5 sm:p-6">
+        <div className="flex items-center justify-between"><div><h3 className="font-bold">Редактирование программы #{editingItem.id}</h3><p className="text-xs text-muted-foreground">{editingItem.scheduleDate ? "Запись на конкретную дату" : "Недельный шаблон"}</p></div><button type="button" onClick={() => setEditingItem(null)} className="text-sm text-muted-foreground hover:text-foreground">Закрыть</button></div>
+        <ScheduleProgramPicker items={archivePrograms} value={editingItem.programId} onChange={program => setEditingItem(prev => prev ? { ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, genre: program?.genre ?? prev.genre, imageUrl: program?.posterUrl ?? prev.imageUrl } : prev)} />
+        {dateForm(editingItem, next => setEditingItem(prev => prev ? { ...prev, ...next } : prev), editFileRef, true)}
+        <div className="flex justify-end"><Button type="submit" disabled={saving || editUploading} className="font-bold">{saving ? "Сохранение…" : "Сохранить"}</Button></div>
+      </form>}
+
+      <div className="p-4 sm:p-6">
+        {dayItems.length === 0 ? <div className="rounded-xl border border-dashed p-8 text-center"><Calendar className="mx-auto h-7 w-7 text-muted-foreground/60" /><p className="mt-3 font-semibold">На этот день сетка пустая</p><p className="mt-1 text-xs text-muted-foreground">Добавьте передачу или заполните недельный шаблон.</p></div> : <div className="overflow-hidden rounded-xl border border-border bg-background">
+          {dayItems.map((item, index) => <div key={`${item.id}-${item.scheduleDate ?? "weekly"}`} className={`group flex items-center gap-3 px-3 py-3 transition hover:bg-muted/30 sm:px-4 ${index ? "border-t" : ""}`}>
+            <span className="w-12 shrink-0 text-sm font-black tabular-nums text-primary">{item.timeSlot}</span>
+            {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-12 w-[76px] shrink-0 rounded-lg border object-cover" /> : <div className="grid h-12 w-[76px] shrink-0 place-items-center rounded-lg bg-secondary text-[9px] font-bold tracking-widest text-muted-foreground">FTCTV</div>}
+            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1.5"><p className="truncate text-sm font-bold">{item.title}</p>{item.scheduleDate ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">НА ДАТУ</span> : <span className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-bold text-muted-foreground">ШАБЛОН</span>}{item.isPremiere && <Star className="h-3 w-3 fill-amber-500 text-amber-500" />}{item.isLiveShow && <Radio className="h-3 w-3 text-red-500" />}</div><p className="truncate text-xs text-muted-foreground">{item.genre || item.date || ""}</p></div>
+            <div className="flex shrink-0 items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100"><Button variant="ghost" size="icon" onClick={() => edit(item)} className="h-8 w-8 text-primary/70"><Edit2 className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon" onClick={() => deleteItem(item.id)} className="h-8 w-8 text-destructive/70"><Trash2 className="h-3.5 w-3.5" /></Button></div>
+          </div>)}
+        </div>}
       </div>
     </div>
   );
 }
+
+type ProgramArchiveItem = {
+  id: number; title: string; posterUrl?: string | null; ageRating?: string | null;
+  genre?: string | null; creators?: string | null; cast?: string | null; description?: string | null;
+  country?: string | null; releaseYear?: number | null; durationMinutes?: number | null;
+  trailerUrl?: string | null; published: boolean; lastAiredAt?: string | null;
+};
+type ProgramEditorForm = {
+  title: string; posterUrl: string; ageRating: string; genre: string; creators: string;
+  cast: string; description: string; country: string; releaseYear: string;
+  durationMinutes: string; trailerUrl: string; published: boolean;
+};
+const emptyProgramForm: ProgramEditorForm = {
+  title: "", posterUrl: "", ageRating: "", genre: "", creators: "", cast: "", description: "",
+  country: "", releaseYear: "", durationMinutes: "", trailerUrl: "", published: true,
+};
+function ProgramsTab() {
+  const { fetchWithToken } = useAdminFetch();
+  const { toast } = useToast();
+  const [items, setItems] = useState<ProgramArchiveItem[]>([]);
+  const [form, setForm] = useState<ProgramEditorForm>(emptyProgramForm);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const posterRef = useRef<HTMLInputElement>(null);
+  const { uploadFile, isUploading, progress } = useUpload();
+
+  const loadPrograms = useCallback(async () => {
+    try { setItems(await fetchWithToken<ProgramArchiveItem[]>("/api/programs/admin")); }
+    catch (error: any) { toast({ title: "Не удалось загрузить архив", description: error.message, variant: "destructive" }); }
+    finally { setLoading(false); }
+  }, [fetchWithToken, toast]);
+  useEffect(() => { void loadPrograms(); }, [loadPrograms]);
+
+  const startNew = () => { setEditingId(null); setForm(emptyProgramForm); setShowForm(true); };
+  const startEdit = (item: ProgramArchiveItem) => {
+    setEditingId(item.id);
+    setForm({ title: item.title, posterUrl: item.posterUrl ?? "", ageRating: item.ageRating ?? "", genre: item.genre ?? "", creators: item.creators ?? "", cast: item.cast ?? "", description: item.description ?? "", country: item.country ?? "", releaseYear: item.releaseYear ? String(item.releaseYear) : "", durationMinutes: item.durationMinutes ? String(item.durationMinutes) : "", trailerUrl: item.trailerUrl ?? "", published: item.published });
+    setShowForm(true);
+  };
+  const uploadPoster = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]; if (!file) return;
+    try {
+      const result = await uploadFile(file);
+      if (!result) throw new Error("Загрузка не удалась");
+      setForm(value => ({ ...value, posterUrl: `/api/storage${result.objectPath}` }));
+      toast({ title: "Постер загружен" });
+    } catch (error: any) { toast({ title: "Ошибка загрузки", description: error.message, variant: "destructive" }); }
+  };
+  const saveProgram = async (event: React.FormEvent) => {
+    event.preventDefault(); if (!form.title.trim()) return;
+    setSaving(true);
+    const body = {
+      ...form,
+      title: form.title.trim(),
+      posterUrl: form.posterUrl || null,
+      ageRating: form.ageRating || null,
+      genre: form.genre || null,
+      creators: form.creators || null,
+      cast: form.cast || null,
+      description: form.description || null,
+      country: form.country || null,
+      releaseYear: form.releaseYear ? Number(form.releaseYear) : null,
+      durationMinutes: form.durationMinutes ? Number(form.durationMinutes) : null,
+      trailerUrl: form.trailerUrl || null,
+    };
+    try {
+      await fetchWithToken(editingId ? `/api/programs/${editingId}` : "/api/programs", { method: editingId ? "PUT" : "POST", body: JSON.stringify(body) });
+      toast({ title: editingId ? "Карточка обновлена" : "Программа добавлена в архив" });
+      setShowForm(false); setEditingId(null); setForm(emptyProgramForm); await loadPrograms();
+    } catch (error: any) { toast({ title: "Ошибка сохранения", description: error.message, variant: "destructive" }); }
+    finally { setSaving(false); }
+  };
+  const deleteProgram = async (id: number) => {
+    if (!confirm("Удалить карточку программы из архива? Связанные передачи в сетке останутся без карточки.")) return;
+    try { await fetchWithToken(`/api/programs/${id}`, { method: "DELETE" }); toast({ title: "Карточка удалена" }); await loadPrograms(); }
+    catch (error: any) { toast({ title: "Ошибка удаления", description: error.message, variant: "destructive" }); }
+  };
+
+  return (
+    <section className="flex flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-secondary/30 p-5 sm:p-6">
+        <div><h2 className="text-xl font-bold uppercase tracking-tight">Архив программ</h2><p className="mt-1 text-xs text-muted-foreground">Карточки хранятся отдельно и повторно выбираются в сетке эфира.</p></div>
+        <Button onClick={() => showForm ? setShowForm(false) : startNew()} className="gap-1 rounded-full text-xs font-bold uppercase tracking-wider">{showForm ? "Закрыть" : <><Plus className="h-4 w-4" /> Новая программа</>}</Button>
+      </header>
+
+      {showForm && <form onSubmit={saveProgram} className="flex flex-col gap-4 border-b bg-card p-5 sm:p-6">
+        <div><h3 className="font-bold">{editingId ? "Редактировать карточку" : "Новая карточка программы"}</h3><p className="text-xs text-muted-foreground">Поля с * обязательны. Последний показ рассчитывается автоматически по датированным записям в сетке.</p></div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex flex-col gap-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Название *</label><Input required value={form.title} onChange={e => setForm(v => ({ ...v, title: e.target.value }))} placeholder="Название фильма или программы" /></div>
+          <div className="flex flex-col gap-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Жанр</label><Input value={form.genre} onChange={e => setForm(v => ({ ...v, genre: e.target.value }))} placeholder="Кино, сериал, шоу, мультфильм…" /></div>
+          <div className="flex flex-col gap-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Возрастное ограничение</label><select value={form.ageRating} onChange={e => setForm(v => ({ ...v, ageRating: e.target.value }))} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="">Не указано</option>{["0+", "6+", "12+", "16+", "18+"].map(age => <option key={age}>{age}</option>)}</select></div>
+          <div className="flex flex-col gap-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Год выпуска</label><Input type="number" min="1888" max="2200" value={form.releaseYear} onChange={e => setForm(v => ({ ...v, releaseYear: e.target.value }))} placeholder="2026" /></div>
+          <div className="flex flex-col gap-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Страна</label><Input value={form.country} onChange={e => setForm(v => ({ ...v, country: e.target.value }))} placeholder="Россия" /></div>
+          <div className="flex flex-col gap-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Продолжительность, минут</label><Input type="number" min="1" max="1000" value={form.durationMinutes} onChange={e => setForm(v => ({ ...v, durationMinutes: e.target.value }))} placeholder="90" /></div>
+          <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Авторы и создатели</label><Textarea rows={2} value={form.creators} onChange={e => setForm(v => ({ ...v, creators: e.target.value }))} placeholder="Режиссёр, сценаристы, авторы проекта…" /></div>
+          <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">В ролях / участники</label><Textarea rows={2} value={form.cast} onChange={e => setForm(v => ({ ...v, cast: e.target.value }))} placeholder="Актёры, ведущие, участники…" /></div>
+          <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Описание</label><Textarea rows={5} value={form.description} onChange={e => setForm(v => ({ ...v, description: e.target.value }))} placeholder="Краткое описание программы" /></div>
+          <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Трейлер / официальный ролик</label><Input type="url" value={form.trailerUrl} onChange={e => setForm(v => ({ ...v, trailerUrl: e.target.value }))} placeholder="https://…" /></div>
+          <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Постер / фото программы</label><input ref={posterRef} type="file" accept="image/*" className="hidden" onChange={uploadPoster} />{form.posterUrl ? <div className="flex items-center gap-3"><img src={form.posterUrl} alt="" className="h-24 w-36 rounded-lg object-cover" /><Button type="button" variant="outline" size="sm" onClick={() => posterRef.current?.click()}>Заменить постер</Button><Button type="button" variant="ghost" size="sm" onClick={() => setForm(v => ({ ...v, posterUrl: "" }))}>Убрать</Button></div> : <Button type="button" variant="outline" className="self-start" onClick={() => posterRef.current?.click()}><Image className="mr-2 h-4 w-4" /> Загрузить изображение</Button>}{isUploading && <div className="h-2 w-full overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${progress}%` }} /></div>}</div>
+          <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.published} onChange={e => setForm(v => ({ ...v, published: e.target.checked }))} className="h-4 w-4 accent-[#8953F2]" /> Показывать публичную страницу в архиве</label>
+        </div>
+        <div className="flex justify-end"><Button type="submit" disabled={saving || isUploading || !form.title.trim()} className="font-bold">{saving ? "Сохранение…" : editingId ? "Сохранить карточку" : "Сохранить в архив"}</Button></div>
+      </form>}
+
+      <div className="p-4 sm:p-6">
+        {loading ? <div className="grid gap-3 md:grid-cols-2">{Array.from({ length: 4 }, (_, i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />)}</div> : items.length === 0 ? <div className="rounded-xl border border-dashed p-10 text-center"><Film className="mx-auto h-8 w-8 text-primary/50" /><p className="mt-3 font-semibold">Архив пока пуст</p><p className="mt-1 text-xs text-muted-foreground">Создайте карточку один раз — и выбирайте её при каждом новом показе.</p></div> : <div className="space-y-2">
+          {items.map(item => <div key={item.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background p-3 sm:flex-nowrap sm:p-4">
+            {item.posterUrl ? <img src={item.posterUrl} alt="" className="h-16 w-24 shrink-0 rounded-lg object-cover" /> : <div className="grid h-16 w-24 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#282524] to-[#4b375f]"><Film className="h-6 w-6 text-[#98FF98]" /></div>}
+            <div className="min-w-[150px] flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{item.title}</h3><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${item.published ? "bg-[#98FF98]/30 text-foreground" : "bg-muted text-muted-foreground"}`}>{item.published ? "Опубликована" : "Черновик"}</span>{item.ageRating && <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-bold">{item.ageRating}</span>}</div><p className="mt-1 text-xs text-muted-foreground">{[item.genre, item.releaseYear, item.durationMinutes ? `${item.durationMinutes} мин` : null].filter(Boolean).join(" · ") || "Без жанра"}</p><p className="mt-1 text-[11px] text-muted-foreground">Последний показ: {item.lastAiredAt || "ещё не зарегистрирован"}</p></div>
+            <div className="flex items-center gap-1"><a href={`/programs/${item.id}`} target="_blank" rel="noreferrer" className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-primary" title="Открыть публичную карточку"><ExternalLink className="h-4 w-4" /></a><Button variant="ghost" size="icon" onClick={() => startEdit(item)}><Edit2 className="h-4 w-4" /></Button><Button variant="ghost" size="icon" onClick={() => deleteProgram(item.id)} className="text-destructive"><Trash2 className="h-4 w-4" /></Button></div>
+          </div>)}
+        </div>}
+      </div>
+    </section>
+  );
+}
+
 
 function LiveTab() {
   const { data: live, refetch } = useGetLivestream({ query: { queryKey: ["livestream"] } });

@@ -12,6 +12,7 @@ const News = lazy(() => import("@/pages/news"));
 const Live = lazy(() => import("@/pages/live"));
 const Admin = lazy(() => import("@/pages/admin"));
 const MediaSchedule = lazy(() => import("@/pages/media-schedule"));
+const ProgramDetail = lazy(() => import("@/pages/program-detail"));
 const MediaArticles = lazy(() => import("@/pages/media-articles"));
 const MediaArticleDetail = lazy(() => import("@/pages/media-article-detail"));
 const MediaForum = lazy(() => import("@/pages/media-forum"));
@@ -52,6 +53,7 @@ function Router() {
           <Route path="/live" component={Live} />
           <Route path="/admin" component={Admin} />
           <Route path="/media/schedule" component={MediaSchedule} />
+          <Route path="/programs/:id" component={ProgramDetail} />
           <Route path="/media/articles" component={MediaArticles} />
           <Route path="/media/articles/:id" component={MediaArticleDetail} />
           <Route path="/media/forum" component={MediaForum} />

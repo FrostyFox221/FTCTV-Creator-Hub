@@ -1,16 +1,32 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { scheduleTable, insertScheduleSchema } from "@workspace/db/schema";
-import { eq, asc } from "drizzle-orm";
+import { scheduleTable, insertScheduleSchema, programsTable } from "@workspace/db/schema";
+import { eq, asc, getTableColumns } from "drizzle-orm";
 import { requireContentEditor } from "../lib/role-auth";
 
 const router = Router();
 
 router.get("/schedule", async (_req, res) => {
-  const items = await db
-    .select()
+  const rows = await db
+    .select({
+      ...getTableColumns(scheduleTable),
+      archivedTitle: programsTable.title,
+      archivedGenre: programsTable.genre,
+      archivedPosterUrl: programsTable.posterUrl,
+      archivedAgeRating: programsTable.ageRating,
+      archivedPublished: programsTable.published,
+    })
     .from(scheduleTable)
+    .leftJoin(programsTable, eq(scheduleTable.programId, programsTable.id))
     .orderBy(asc(scheduleTable.dayOfWeek), asc(scheduleTable.timeSlot));
+  const items = rows.map(({ archivedTitle, archivedGenre, archivedPosterUrl, archivedAgeRating, archivedPublished, ...item }) => ({
+    ...item,
+    title: archivedPublished ? archivedTitle ?? item.title : item.title,
+    genre: archivedPublished ? archivedGenre ?? item.genre : item.genre,
+    imageUrl: archivedPublished ? archivedPosterUrl ?? item.imageUrl : item.imageUrl,
+    programPublished: archivedPublished ?? null,
+    programAgeRating: archivedPublished ? archivedAgeRating : null,
+  }));
   res.json(items);
 });
 
