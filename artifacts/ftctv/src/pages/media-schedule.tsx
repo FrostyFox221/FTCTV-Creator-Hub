@@ -21,6 +21,7 @@ type DatedScheduleItem = {
 };
 
 const WEEKDAYS = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
+const WEEKDAY_ABBREVIATIONS = ["ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС"];
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 
 function siteDateNow(now = new Date()) {
@@ -125,7 +126,7 @@ export default function MediaSchedule() {
                 return (
                   <button key={iso} type="button" onClick={() => setSelectedDate(iso)} aria-pressed={active}
                     className={`relative flex min-h-[66px] min-w-[48px] shrink-0 snap-start flex-col items-center justify-center rounded-xl px-1 py-2 transition sm:min-h-[74px] sm:min-w-0 sm:flex-1 ${active ? "bg-[#8953F2] text-white shadow-lg shadow-[#8953F2]/25" : "bg-white/[.055] text-white/75 hover:bg-white/10 hover:text-white"}`}>
-                    <span className={`text-[9px] font-bold uppercase tracking-wide sm:text-[10px] ${active ? "text-white/75" : "text-white/50"}`}>{WEEKDAYS[weekdayIndex(date)].slice(0, 2)}</span>
+                    <span className={`text-[9px] font-bold uppercase tracking-wide sm:text-[10px] ${active ? "text-white/75" : "text-white/50"}`}>{WEEKDAY_ABBREVIATIONS[weekdayIndex(date)]}</span>
                     <span className="mt-0.5 text-lg font-black leading-none sm:text-xl">{date.getDate()}</span>
                     <span className={`mt-1 text-[8px] uppercase tracking-wider sm:text-[9px] ${active ? "text-white/75" : "text-white/45"}`}>{date.toLocaleDateString("ru-RU", { month: "short" }).replace(".", "")}</span>
                     {todayChip && <span className={`absolute bottom-1 h-1 w-1 rounded-full ${active ? "bg-[#98FF98]" : "bg-[#98FF98]"}`} />}

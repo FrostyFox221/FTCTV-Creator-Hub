@@ -801,6 +801,7 @@ function BannerForm({ f, set, onSubmit, loading, btnLabel, onUpload, isUploading
 }
 
 const DAYS = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
+const DAY_ABBREVIATIONS = ["ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС"];
 const MONTHS_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 
 function scheduleSiteToday(now = new Date()) {
@@ -1029,7 +1030,7 @@ function ScheduleTab() {
         <div className="mb-3 flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-muted-foreground">Выберите дату</p><p className="mt-1 text-sm font-bold">{scheduleDateText(selected)}</p></div><span className="rounded-full bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">{exactItems.length} по дате · {recurringItems.length} из шаблона</span></div>
         <div className="flex gap-2 overflow-x-auto pb-1">
           {dates.map(({ date, iso }) => <button key={iso} type="button" onClick={() => onSelectedDate(iso)} className={`flex min-w-[66px] shrink-0 flex-col items-center rounded-xl border px-2 py-2 transition ${iso === selectedDate ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-background hover:border-primary/40"}`}>
-            <span className={`text-[9px] font-bold uppercase ${iso === selectedDate ? "text-primary-foreground/75" : "text-muted-foreground"}`}>{DAYS[scheduleWeekday(date)].slice(0, 2)}</span><span className="mt-1 text-lg font-black leading-none">{date.getDate()}</span><span className={`mt-1 text-[9px] ${iso === selectedDate ? "text-primary-foreground/75" : "text-muted-foreground"}`}>{date.toLocaleDateString("ru-RU", { month: "short" }).replace(".", "")}</span>
+            <span className={`text-[9px] font-bold uppercase ${iso === selectedDate ? "text-primary-foreground/75" : "text-muted-foreground"}`}>{DAY_ABBREVIATIONS[scheduleWeekday(date)]}</span><span className="mt-1 text-lg font-black leading-none">{date.getDate()}</span><span className={`mt-1 text-[9px] ${iso === selectedDate ? "text-primary-foreground/75" : "text-muted-foreground"}`}>{date.toLocaleDateString("ru-RU", { month: "short" }).replace(".", "")}</span>
           </button>)}
         </div>
       </div>
