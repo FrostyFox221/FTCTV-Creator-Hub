@@ -104,16 +104,13 @@ export default function MediaSchedule() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h1 className="text-3xl font-black tracking-tight sm:text-5xl">Программа передач</h1>
-              <p className="mt-2 text-sm text-white/65">Выберите дату и узнайте, что будет в эфире</p>
             </div>
-            <Link href="/live" className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-bold transition hover:bg-white/10"><Radio className="h-4 w-4 text-[#98FF98]" /> Прямой эфир</Link>
           </div>
 
           <div className="mt-8 rounded-2xl border border-white/10 bg-white/[.04] p-3 sm:p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[.18em] text-white/50">Расписание на две недели</p>
-                <p className="mt-1 truncate text-sm font-semibold text-white/90">{dateLabel(dates[0].date)} — {dateLabel(dates[13].date)}</p>
+                <p className="truncate text-sm font-semibold text-white/90">{dateLabel(dates[0].date)} — {dateLabel(dates[13].date)}</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <button type="button" onClick={() => shiftRange(-7)} aria-label="Предыдущие дни" className="grid h-9 w-9 place-items-center rounded-full border border-white/15 text-white/80 transition hover:bg-white/10"><ChevronLeft className="h-4 w-4" /></button>
@@ -143,7 +140,6 @@ export default function MediaSchedule() {
       <section className="mx-auto max-w-6xl px-4 pt-7 sm:px-6 sm:pt-9">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.18em] text-primary">На выбранную дату</p>
             <h2 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{formatDurationLabel(selected)}</h2>
           </div>
           <div className="flex items-center gap-4 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -160,7 +156,7 @@ export default function MediaSchedule() {
           <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
             <CalendarDays className="mx-auto h-8 w-8 text-muted-foreground/50" />
             <h3 className="mt-4 text-lg font-bold">Программа пока не опубликована</h3>
-            <p className="mt-1 text-sm text-muted-foreground">На выбранную дату сетка передач ещё не заполнена.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Сетка передач ещё не заполнена.</p>
           </div>
         ) : (
           <div className="relative">
