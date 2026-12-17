@@ -827,11 +827,40 @@ type AdminScheduleItem = {
   description?: string | null; date?: string | null; scheduleDate?: string | null; programId?: number | null;
   imageUrl?: string | null; isPremiere?: boolean; isLiveShow?: boolean;
 };
+type ScheduleTimeEstimate = { time: string; dayOffset: number };
 
-function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload }: {
+function estimateScheduleEnd(time: string, durationMinutes?: number | null): ScheduleTimeEstimate | null {
+  if (!durationMinutes || durationMinutes < 1 || !/^\d{2}:\d{2}$/.test(time)) return null;
+  const [hours, minutes] = time.split(":").map(Number);
+  if (hours > 23 || minutes > 59) return null;
+  const total = hours * 60 + minutes + durationMinutes;
+  const normalized = ((total % 1440) + 1440) % 1440;
+  return { time: `${String(Math.floor(normalized / 60)).padStart(2, "0")}:${String(normalized % 60).padStart(2, "0")}`, dayOffset: Math.floor(total / 1440) };
+}
+function formatScheduleEstimate(value: ScheduleTimeEstimate) {
+  return `${value.time}${value.dayOffset ? ` (+${value.dayOffset} д.)` : ""}`;
+}
+function shiftScheduleISO(value: string, offset: number) {
+  if (!value || !offset) return value;
+  const date = scheduleDateFromISO(value);
+  date.setDate(date.getDate() + offset);
+  return scheduleISO(date);
+}
+function applyScheduleEstimate(form: ScheduleFormData, estimate: ScheduleTimeEstimate): ScheduleFormData {
+  const scheduleDate = form.scheduleDate ? shiftScheduleISO(form.scheduleDate, estimate.dayOffset) : "";
+  return {
+    ...form,
+    timeSlot: estimate.time,
+    scheduleDate,
+    dayOfWeek: scheduleDate ? scheduleWeekday(scheduleDateFromISO(scheduleDate)) : (form.dayOfWeek + estimate.dayOffset) % 7,
+  };
+}
+
+function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload, estimatedEnd, durationMinutes, suggestedStart }: {
   f: ScheduleFormData; set: (v: ScheduleFormData) => void;
   fileRef: React.RefObject<HTMLInputElement | null>; isUploading: boolean; progress: number;
   onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  estimatedEnd: ScheduleTimeEstimate | null; durationMinutes?: number | null; suggestedStart?: ScheduleTimeEstimate | null;
 }) {
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -849,6 +878,8 @@ function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload }
       <div className="flex flex-col gap-2">
         <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Время начала</label>
         <Input type="time" value={f.timeSlot} onChange={(e) => set({ ...f, timeSlot: e.target.value })} required />
+        {suggestedStart && <p className="text-[11px] text-primary">Подставлено окончание предыдущей передачи: {formatScheduleEstimate(suggestedStart)}. Время можно изменить.</p>}
+        {f.programId ? durationMinutes ? estimatedEnd ? <p className="text-[11px] text-muted-foreground">Расчётное окончание по хронометражу: <strong>{formatScheduleEstimate(estimatedEnd)}</strong>. Измените начало вручную, если нужно сдвинуть сетку.</p> : <p className="text-[11px] text-muted-foreground">Укажите время начала, чтобы рассчитать окончание по хронометражу.</p> : <p className="text-[11px] text-muted-foreground">В карточке не указан хронометраж — окончание не рассчитывается.</p> : <p className="text-[11px] text-muted-foreground">Без карточки из архива время окончания указывается вручную.</p>}
       </div>
       <div className="flex flex-col gap-2">
         <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Название программы</label>
@@ -887,7 +918,7 @@ function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload }
 }
 
 function ScheduleProgramPicker({ items, value, onChange }: { items: ProgramArchiveItem[]; value: string; onChange: (item: ProgramArchiveItem | null) => void }) {
-  return <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Выбрать карточку из архива (необязательно)</label><select value={value} onChange={event => onChange(items.find(item => String(item.id) === event.target.value) ?? null)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="">Без карточки из архива</option>{items.map(item => <option key={item.id} value={item.id}>{item.title}{item.ageRating ? ` · ${item.ageRating}` : ""}</option>)}</select><p className="text-[11px] text-muted-foreground">При выборе подставим название, жанр и постер. Связь сохранится для повторного использования.</p></div>;
+  return <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Выбрать карточку из архива (необязательно)</label><select value={value} onChange={event => onChange(items.find(item => String(item.id) === event.target.value) ?? null)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="">Без карточки из архива</option>{items.map(item => <option key={item.id} value={item.id}>{item.title}{item.ageRating ? ` · ${item.ageRating}` : ""}{item.durationMinutes ? ` · ${item.durationMinutes} мин` : ""}</option>)}</select><p className="text-[11px] text-muted-foreground">При выборе подставим название, жанр и постер. Хронометраж поможет рассчитать окончание и время следующего эфира.</p></div>;
 }
 
 function ScheduleTab() {
@@ -916,6 +947,21 @@ function ScheduleTab() {
   const recurringItems = items.filter(item => !item.scheduleDate && item.dayOfWeek === weekday);
   const exactTimes = new Set(exactItems.map(item => item.timeSlot));
   const dayItems = [...recurringItems.filter(item => !exactTimes.has(item.timeSlot)), ...exactItems].sort((a, b) => a.timeSlot.localeCompare(b.timeSlot));
+  const rowsForForm = (value: ScheduleFormData) => {
+    const targetWeekday = value.scheduleDate ? scheduleWeekday(scheduleDateFromISO(value.scheduleDate)) : value.dayOfWeek;
+    const weekly = items.filter(item => !item.scheduleDate && item.dayOfWeek === targetWeekday);
+    if (!value.scheduleDate) return weekly.sort((a, b) => a.timeSlot.localeCompare(b.timeSlot));
+    const dated = items.filter(item => item.scheduleDate === value.scheduleDate);
+    const datedTimes = new Set(dated.map(item => item.timeSlot));
+    return [...weekly.filter(item => !datedTimes.has(item.timeSlot)), ...dated].sort((a, b) => a.timeSlot.localeCompare(b.timeSlot));
+  };
+  const suggestedStartFor = (value: ScheduleFormData, excludeId?: number) => {
+    const scheduledRows = rowsForForm(value).filter(item => item.id !== excludeId);
+    const last = scheduledRows[scheduledRows.length - 1];
+    if (!last?.programId) return null;
+    const duration = archivePrograms.find(program => program.id === last.programId)?.durationMinutes;
+    return estimateScheduleEnd(last.timeSlot, duration);
+  };
 
   const onSelectedDate = (iso: string) => {
     setSelectedDate(iso);
@@ -963,15 +1009,18 @@ function ScheduleTab() {
     catch (error: any) { toast({ title: "Ошибка", description: error.message, variant: "destructive" }); }
   };
   const edit = (item: AdminScheduleItem) => setEditingItem({ id: item.id, dayOfWeek: item.dayOfWeek, timeSlot: item.timeSlot, title: item.title, genre: item.genre ?? "", date: item.date ?? "", scheduleDate: item.scheduleDate ?? "", programId: item.programId ? String(item.programId) : "", imageUrl: item.imageUrl ?? "", isPremiere: !!item.isPremiere, isLiveShow: !!item.isLiveShow });
-  const dateForm = (value: ScheduleFormData | (ScheduleFormData & { id: number }), set: (next: ScheduleFormData) => void, fileRef: React.RefObject<HTMLInputElement | null>, isEdit: boolean) => (
-    <ScheduleFormFields f={value} set={set} fileRef={fileRef} isUploading={isEdit ? editUploading : createUploading} progress={isEdit ? editProgress : createProgress} onUpload={e => void uploadImage(e, isEdit)} />
-  );
+  const dateForm = (value: ScheduleFormData | (ScheduleFormData & { id: number }), set: (next: ScheduleFormData) => void, fileRef: React.RefObject<HTMLInputElement | null>, isEdit: boolean) => {
+    const selectedProgram = archivePrograms.find(program => String(program.id) === value.programId);
+    const estimatedEnd = estimateScheduleEnd(value.timeSlot, selectedProgram?.durationMinutes);
+    const suggestedStart = isEdit || !selectedProgram?.durationMinutes ? null : suggestedStartFor(value);
+    return <ScheduleFormFields f={value} set={set} fileRef={fileRef} isUploading={isEdit ? editUploading : createUploading} progress={isEdit ? editProgress : createProgress} onUpload={e => void uploadImage(e, isEdit)} estimatedEnd={estimatedEnd} durationMinutes={selectedProgram?.durationMinutes} suggestedStart={suggestedStart} />;
+  };
 
   return (
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-secondary/30 p-5 sm:p-6">
         <div><h2 className="text-xl font-bold uppercase tracking-tight">Программа передач</h2><p className="mt-1 text-xs text-muted-foreground">Планирование по датам · окно на 14 дней · недельные шаблоны сохранены</p></div>
-        <Button onClick={() => { setShowForm(v => !v); setEditingItem(null); if (!showForm) setForm({ dayOfWeek: weekday, timeSlot: "", title: "", genre: "", date: "", scheduleDate: selectedDate, programId: "", imageUrl: "", isPremiere: false, isLiveShow: false }); }} className="gap-1 rounded-full text-xs font-bold uppercase tracking-wider">
+        <Button onClick={() => { const opening = !showForm; setShowForm(opening); setEditingItem(null); if (opening) setForm({ dayOfWeek: weekday, timeSlot: "", title: "", genre: "", date: "", scheduleDate: selectedDate, programId: "", imageUrl: "", isPremiere: false, isLiveShow: false }); }} className="gap-1 rounded-full text-xs font-bold uppercase tracking-wider">
           {showForm ? "Отмена" : <><Plus className="h-4 w-4" /> Добавить в этот день</>}
         </Button>
       </div>
@@ -986,8 +1035,15 @@ function ScheduleTab() {
       </div>
 
       {showForm && <form onSubmit={createItem} className="flex animate-in slide-in-from-top-4 flex-col gap-4 border-b bg-card p-5 sm:p-6">
-        <div><h3 className="font-bold">Новая передача</h3><p className="text-xs text-muted-foreground">Будет добавлена на {scheduleDateText(scheduleDateFromISO(form.scheduleDate || selectedDate))}, если не выбран шаблон недели.</p></div>
-        <ScheduleProgramPicker items={archivePrograms} value={form.programId} onChange={program => setForm(prev => ({ ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, genre: program?.genre ?? prev.genre, imageUrl: program?.posterUrl ?? prev.imageUrl }))} />
+        <div><h3 className="font-bold">Новая передача</h3><p className="text-xs text-muted-foreground">{form.scheduleDate ? `Будет добавлена на ${scheduleDateText(scheduleDateFromISO(form.scheduleDate))}.` : `Будет добавлена в недельный шаблон: ${DAYS[form.dayOfWeek]}.`}</p></div>
+        <ScheduleProgramPicker items={archivePrograms} value={form.programId} onChange={program => setForm(prev => {
+          const next = { ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, genre: program?.genre ?? prev.genre, imageUrl: program?.posterUrl ?? prev.imageUrl };
+          if (!prev.timeSlot && program?.durationMinutes) {
+            const suggestion = suggestedStartFor(next);
+            if (suggestion) return applyScheduleEstimate(next, suggestion);
+          }
+          return next;
+        })} />
         {dateForm(form, setForm, createFileRef, false)}
         <div className="flex justify-end"><Button type="submit" disabled={submitting || createUploading || !form.title.trim()} className="font-bold">{submitting ? "Сохранение…" : "Добавить в сетку"}</Button></div>
       </form>}
@@ -1001,12 +1057,16 @@ function ScheduleTab() {
 
       <div className="p-4 sm:p-6">
         {dayItems.length === 0 ? <div className="rounded-xl border border-dashed p-8 text-center"><Calendar className="mx-auto h-7 w-7 text-muted-foreground/60" /><p className="mt-3 font-semibold">На этот день сетка пустая</p><p className="mt-1 text-xs text-muted-foreground">Добавьте передачу или заполните недельный шаблон.</p></div> : <div className="overflow-hidden rounded-xl border border-border bg-background">
-          {dayItems.map((item, index) => <div key={`${item.id}-${item.scheduleDate ?? "weekly"}`} className={`group flex items-center gap-3 px-3 py-3 transition hover:bg-muted/30 sm:px-4 ${index ? "border-t" : ""}`}>
-            <span className="w-12 shrink-0 text-sm font-black tabular-nums text-primary">{item.timeSlot}</span>
-            {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-12 w-[76px] shrink-0 rounded-lg border object-cover" /> : <div className="grid h-12 w-[76px] shrink-0 place-items-center rounded-lg bg-secondary text-[9px] font-bold tracking-widest text-muted-foreground">FTCTV</div>}
-            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1.5"><p className="truncate text-sm font-bold">{item.title}</p>{item.scheduleDate ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">НА ДАТУ</span> : <span className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-bold text-muted-foreground">ШАБЛОН</span>}{item.isPremiere && <Star className="h-3 w-3 fill-amber-500 text-amber-500" />}{item.isLiveShow && <Radio className="h-3 w-3 text-red-500" />}</div><p className="truncate text-xs text-muted-foreground">{item.genre || item.date || ""}</p></div>
-            <div className="flex shrink-0 items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100"><Button variant="ghost" size="icon" onClick={() => edit(item)} className="h-8 w-8 text-primary/70"><Edit2 className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon" onClick={() => deleteItem(item.id)} className="h-8 w-8 text-destructive/70"><Trash2 className="h-3.5 w-3.5" /></Button></div>
-          </div>)}
+          {dayItems.map((item, index) => {
+            const linkedProgram = archivePrograms.find(program => program.id === item.programId);
+            const estimatedEnd = estimateScheduleEnd(item.timeSlot, linkedProgram?.durationMinutes);
+            return <div key={`${item.id}-${item.scheduleDate ?? "weekly"}`} className={`group flex items-center gap-3 px-3 py-3 transition hover:bg-muted/30 sm:px-4 ${index ? "border-t" : ""}`}>
+              <div className="w-[58px] shrink-0"><span className="block text-sm font-black tabular-nums text-primary">{item.timeSlot}</span>{estimatedEnd && <span className="block text-[9px] font-medium tabular-nums text-muted-foreground">до {formatScheduleEstimate(estimatedEnd)}</span>}</div>
+              {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-12 w-[76px] shrink-0 rounded-lg border object-cover" /> : <div className="grid h-12 w-[76px] shrink-0 place-items-center rounded-lg bg-secondary text-[9px] font-bold tracking-widest text-muted-foreground">FTCTV</div>}
+              <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1.5"><p className="truncate text-sm font-bold">{item.title}</p>{item.scheduleDate ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">НА ДАТУ</span> : <span className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-bold text-muted-foreground">ШАБЛОН</span>}{item.isPremiere && <Star className="h-3 w-3 fill-amber-500 text-amber-500" />}{item.isLiveShow && <Radio className="h-3 w-3 text-red-500" />}</div><p className="truncate text-xs text-muted-foreground">{item.genre || item.date || ""}</p></div>
+              <div className="flex shrink-0 items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100"><Button variant="ghost" size="icon" onClick={() => edit(item)} className="h-8 w-8 text-primary/70"><Edit2 className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon" onClick={() => deleteItem(item.id)} className="h-8 w-8 text-destructive/70"><Trash2 className="h-3.5 w-3.5" /></Button></div>
+            </div>;
+          })}
         </div>}
       </div>
     </div>
