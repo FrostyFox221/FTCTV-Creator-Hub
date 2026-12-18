@@ -338,7 +338,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           {/* Live indicator - always visible */}
           {livestream?.isLive && (
-            <Link href="/live" className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider text-red-500 hover:bg-red-500/10 transition-colors ml-auto">
+            <Link href="/live" className="hidden shrink-0 items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider text-red-500 hover:bg-red-500/10 transition-colors md:flex">
               <div className="relative flex h-2 w-2 shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
