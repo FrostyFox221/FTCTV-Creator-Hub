@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useGetSchedule } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Radio, Star } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 
 type DatedScheduleItem = {
   id: number;
@@ -143,10 +143,6 @@ export default function MediaSchedule() {
           <div>
             <h2 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{formatDurationLabel(selected)}</h2>
           </div>
-          <div className="flex items-center gap-4 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5"><Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> Премьера</span>
-            <span className="inline-flex items-center gap-1.5"><Radio className="h-3.5 w-3.5 text-red-500" /> Прямой эфир</span>
-          </div>
         </div>
 
         {isLoading ? (
@@ -160,37 +156,39 @@ export default function MediaSchedule() {
             <p className="mt-1 text-sm text-muted-foreground">Сетка передач ещё не заполнена.</p>
           </div>
         ) : (
-          <div className="relative">
-            <div className="absolute bottom-8 left-[31px] top-8 w-px bg-border sm:left-[43px]" />
-            <div className="space-y-2 sm:space-y-3">
-              {programs.map((item) => {
-                const isCurrent = item.id === currentProgramId;
-                const isNext = item.id === nextProgramId;
-                return (
-                  <article key={item.id} className={`relative grid grid-cols-[48px_1fr] gap-3 rounded-2xl border p-3 transition sm:grid-cols-[66px_1fr] sm:gap-4 sm:p-4 ${isCurrent ? "border-[#8953F2]/45 bg-[#8953F2]/[.07] shadow-sm" : "border-border bg-card hover:border-primary/25 hover:shadow-sm"}`}>
-                    <div className="relative z-10 flex flex-col items-center pt-1">
-                      <span className={`text-sm font-black tabular-nums sm:text-base ${isCurrent ? "text-[#8953F2]" : "text-foreground"}`}>{item.timeSlot}</span>
-                      <span className={`mt-2 h-2.5 w-2.5 rounded-full border-[3px] bg-background ${isCurrent ? "border-[#8953F2] ring-4 ring-[#8953F2]/10" : "border-border"}`} />
-                    </div>
-                    <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-                      {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-[76px] w-[112px] shrink-0 rounded-xl object-cover sm:h-[88px] sm:w-[138px]" /> : <div className="grid h-[76px] w-[112px] shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#282524] to-[#4b375f] text-[10px] font-black uppercase tracking-[.15em] text-white/75 sm:h-[88px] sm:w-[138px]">FTCTV</div>}
-                      <div className="min-w-0 flex-1 pt-0.5">
-                        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+          <div className="space-y-2 sm:space-y-3">
+            {programs.map((item) => {
+              const isCurrent = item.id === currentProgramId;
+              const isNext = item.id === nextProgramId;
+              const isFeatured = item.isPremiere || item.isLiveShow;
+              const featuredBorder = item.isLiveShow
+                ? "border-red-500 bg-red-500/[.035]"
+                : "border-yellow-400 bg-yellow-400/[.035]";
+              return (
+                <article key={item.id} className={`grid grid-cols-[84px_minmax(0,1fr)] items-start gap-3 px-1 py-4 transition sm:grid-cols-[96px_minmax(0,1fr)] sm:gap-5 sm:px-4 sm:py-5 ${isFeatured ? `rounded-2xl border-2 ${featuredBorder}` : "border-b border-border"}`}>
+                  <div className="flex min-w-0 flex-col items-start pt-0.5">
+                    <span className={`whitespace-nowrap text-[1.4rem] font-medium leading-none tabular-nums tracking-tight sm:text-3xl ${isCurrent ? "text-primary" : "text-foreground"}`}>{item.timeSlot}</span>
+                    {item.isPremiere && <span className="mt-2 inline-flex max-w-full items-center whitespace-nowrap rounded-md bg-yellow-400 px-1.5 py-1 text-[9px] font-black leading-none tracking-tight text-black sm:text-[10px]">Премьера</span>}
+                    {item.isLiveShow && <span className="mt-1 inline-flex max-w-full items-center whitespace-nowrap rounded-md bg-red-600 px-1 py-1 text-[7px] font-black leading-none tracking-tight text-white sm:text-[10px]">Прямой эфир</span>}
+                  </div>
+                  <div className="min-w-0 pt-0.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        {(isCurrent || (isNext && !isCurrent)) && <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                           {isCurrent && <span className="rounded-full bg-[#98FF98] px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#282524]">Сейчас</span>}
                           {isNext && !isCurrent && <span className="rounded-full bg-[#8953F2]/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#8953F2]">Скоро</span>}
-                          {item.isPremiere && <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-600"><Star className="h-3 w-3 fill-current" /> Премьера</span>}
-                          {item.isLiveShow && <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-red-600"><Radio className="h-3 w-3" /> Прямой эфир</span>}
-                          {item.programAgeRating && <span className="rounded bg-[#98FF98] px-1.5 py-0.5 text-[9px] font-black text-[#282524]">{item.programAgeRating}</span>}
-                        </div>
-                        <h3 className="line-clamp-2 text-sm font-extrabold leading-snug sm:text-base">{item.programId && item.programPublished ? <Link href={`/programs/${item.programId}`} className="transition hover:text-primary">{item.title}</Link> : item.title}</h3>
-                        {(item.genre || item.description) && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{item.genre}{item.genre && item.description ? " · " : ""}{item.description}</p>}
-                        {item.date && <p className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-muted-foreground"><Clock3 className="h-3 w-3" />{item.date}</p>}
+                        </div>}
+                        <h3 className="line-clamp-2 text-base font-extrabold leading-snug sm:text-xl">{item.programId && item.programPublished ? <Link href={`/programs/${item.programId}`} className="transition hover:text-primary">{item.title}</Link> : item.title}</h3>
                       </div>
+                      {item.programAgeRating && <span className="mt-0.5 shrink-0 rounded-full border border-muted-foreground/40 px-1.5 py-1 text-[9px] font-bold leading-none text-muted-foreground sm:text-[10px]">{item.programAgeRating}</span>}
                     </div>
-                  </article>
-                );
-              })}
-            </div>
+                    {(item.genre || item.description) && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{item.genre}{item.genre && item.description ? " · " : ""}{item.description}</p>}
+                    {item.date && <p className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-muted-foreground"><Clock3 className="h-3 w-3" />{item.date}</p>}
+                    {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" className="mt-4 aspect-video w-full max-w-[440px] rounded-xl object-cover" /> : <div className="mt-4 grid aspect-video w-full max-w-[440px] place-items-center rounded-xl bg-gradient-to-br from-[#282524] to-[#4b375f] text-xs font-black uppercase tracking-[.15em] text-white/75">FTCTV</div>}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
