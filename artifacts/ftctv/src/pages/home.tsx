@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/format";
 import { getImageUrl } from "@/lib/image-url";
 import LatestHourNews from "@/components/latest-hour-news";
 import TelegramNewsFeed from "@/components/telegram-news-feed";
+import VideoThumbnail from "@/components/video-thumbnail";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 function BannerCarousel() {
@@ -165,6 +166,8 @@ export default function Home() {
                 <div className="w-full md:w-3/5 lg:w-2/3 aspect-[2/1] md:aspect-auto md:max-h-[260px] relative bg-muted flex-shrink-0">
                   {featuredPost.images?.[0] ? (
                     <img src={getImageUrl(featuredPost.images[0])} alt={featuredPost.title} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" loading="lazy" />
+                  ) : featuredPost.videoUrl ? (
+                    <VideoThumbnail key={featuredPost.videoUrl} src={featuredPost.videoUrl} alt={`Кадр из видео: ${featuredPost.title}`} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-secondary/50">
                       <img src="/logo.png" alt="FTCTV" className="h-12 opacity-10 grayscale" />

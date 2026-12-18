@@ -877,8 +877,13 @@ function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload, 
         </select>
       </div>}
       <div className="flex flex-col gap-2">
-        <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Время начала</label>
-        <Input type="time" value={f.timeSlot} onChange={(e) => set({ ...f, timeSlot: e.target.value })} required />
+        <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Время начала · 24 часа</label>
+        <Input type="text" inputMode="numeric" autoComplete="off" maxLength={5} pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="ЧЧ:ММ" value={f.timeSlot} onChange={(e) => {
+          const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+          const timeSlot = digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
+          set({ ...f, timeSlot });
+        }} required />
+        <p className="text-[11px] text-muted-foreground">Введите время от 00:00 до 23:59.</p>
         {suggestedStart && <p className="text-[11px] text-primary">Подставлено окончание предыдущей передачи: {formatScheduleEstimate(suggestedStart)}. Время можно изменить.</p>}
         {f.programId ? durationMinutes ? estimatedEnd ? <p className="text-[11px] text-muted-foreground">Расчётное окончание по хронометражу: <strong>{formatScheduleEstimate(estimatedEnd)}</strong>. Измените начало вручную, если нужно сдвинуть сетку.</p> : <p className="text-[11px] text-muted-foreground">Укажите время начала, чтобы рассчитать окончание по хронометражу.</p> : <p className="text-[11px] text-muted-foreground">В карточке не указан хронометраж — окончание не рассчитывается.</p> : <p className="text-[11px] text-muted-foreground">Без карточки из архива время окончания указывается вручную.</p>}
       </div>
@@ -1065,7 +1070,10 @@ function ScheduleTab() {
               <div className="w-[58px] shrink-0"><span className="block text-sm font-black tabular-nums text-primary">{item.timeSlot}</span>{estimatedEnd && <span className="block text-[9px] font-medium tabular-nums text-muted-foreground">до {formatScheduleEstimate(estimatedEnd)}</span>}</div>
               {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-12 w-[76px] shrink-0 rounded-lg border object-cover" /> : <div className="grid h-12 w-[76px] shrink-0 place-items-center rounded-lg bg-secondary text-[9px] font-bold tracking-widest text-muted-foreground">FTCTV</div>}
               <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1.5"><p className="truncate text-sm font-bold">{item.title}</p>{item.scheduleDate ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">НА ДАТУ</span> : <span className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-bold text-muted-foreground">ШАБЛОН</span>}{item.isPremiere && <Star className="h-3 w-3 fill-amber-500 text-amber-500" />}{item.isLiveShow && <Radio className="h-3 w-3 text-red-500" />}</div><p className="truncate text-xs text-muted-foreground">{item.genre || item.date || ""}</p></div>
-              <div className="flex shrink-0 items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100"><Button variant="ghost" size="icon" onClick={() => edit(item)} className="h-8 w-8 text-primary/70"><Edit2 className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon" onClick={() => deleteItem(item.id)} className="h-8 w-8 text-destructive/70"><Trash2 className="h-3.5 w-3.5" /></Button></div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button type="button" variant="ghost" size="icon" aria-label={`Редактировать: ${item.title}`} title="Редактировать передачу" onClick={() => edit(item)} className="h-9 w-9 text-primary hover:bg-primary/10"><Edit2 className="h-4 w-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" aria-label={`Удалить: ${item.title}`} title="Удалить передачу" onClick={() => deleteItem(item.id)} className="h-9 w-9 text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button>
+              </div>
             </div>;
           })}
         </div>}

@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { Send, ChevronRight, MonitorPlay } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { getImageUrl, getImageCandidates } from "@/lib/image-url";
+import VideoThumbnail from "@/components/video-thumbnail";
 
 interface TelegramPost {
   id: number;
@@ -103,13 +104,17 @@ export default function TelegramNewsFeed() {
               href={`/post/${post.id}`}
               className="group flex flex-col bg-card rounded-xl border border-border overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
             >
-              {post.images?.length ? (
+              {post.images?.length || post.videoUrl ? (
                 <div className="relative aspect-[16/10] bg-muted overflow-hidden">
-                  <FallbackImage
-                    candidates={getImageCandidates(post.images)}
-                    alt={post.title}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
+                  {post.images?.length ? (
+                    <FallbackImage
+                      candidates={getImageCandidates(post.images)}
+                      alt={post.title}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : post.videoUrl ? (
+                    <VideoThumbnail key={post.videoUrl} src={post.videoUrl} alt={`Кадр из видео: ${post.title}`} className="w-full h-full object-cover" />
+                  ) : null}
                   {post.videoUrl && (
                     <div className="absolute top-2 left-2 bg-black/70 backdrop-blur px-1.5 py-0.5 rounded text-white text-[9px] font-bold uppercase flex items-center gap-1">
                       <MonitorPlay className="w-2.5 h-2.5" /> Видео
