@@ -801,6 +801,27 @@ function BannerForm({ f, set, onSubmit, loading, btnLabel, onUpload, isUploading
 }
 
 const DAYS = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
+const SCHEDULE_PROGRAM_TYPES = [
+  "Шоу",
+  "Интерактивное шоу",
+  "Развлекательная программа",
+  "Телеигра",
+  "Кино",
+  "Анимационный фильм",
+  "Мультфильм",
+  "Сериал",
+  "Анимационный сериал",
+  "Мультсериал",
+  "Новости",
+  "Информационная программа",
+  "Научпоп",
+  "Документальный фильм",
+  "Документальный сериал",
+  "Концерт",
+  "Спорт",
+  "Детская программа",
+  "Другое",
+];
 const DAY_ABBREVIATIONS = ["ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС"];
 const MONTHS_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 
@@ -892,8 +913,13 @@ function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload, 
         <Input placeholder="Например: Утренние новости" value={f.title} onChange={(e) => set({ ...f, title: e.target.value })} required />
       </div>
       <div className="flex flex-col gap-2">
-        <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Жанр (необязательно)</label>
-        <Input placeholder="Например: Информационная" value={f.genre} onChange={(e) => set({ ...f, genre: e.target.value })} />
+        <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Тип передачи (необязательно)</label>
+        <select value={f.genre} onChange={(e) => set({ ...f, genre: e.target.value })} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+          <option value="">Не выбран</option>
+          {f.genre && !SCHEDULE_PROGRAM_TYPES.includes(f.genre) && <option value={f.genre}>Сохранённое значение: {f.genre}</option>}
+          {SCHEDULE_PROGRAM_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+        </select>
+        <p className="text-[11px] text-muted-foreground">Тип отображается в расписании и не меняет жанр в карточке программы.</p>
       </div>
       <div className="flex flex-col gap-2">
         <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Подпись выпуска (необязательно)</label>
@@ -924,7 +950,7 @@ function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload, 
 }
 
 function ScheduleProgramPicker({ items, value, onChange }: { items: ProgramArchiveItem[]; value: string; onChange: (item: ProgramArchiveItem | null) => void }) {
-  return <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Выбрать карточку из архива (необязательно)</label><select value={value} onChange={event => onChange(items.find(item => String(item.id) === event.target.value) ?? null)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="">Без карточки из архива</option>{items.map(item => <option key={item.id} value={item.id}>{item.title}{item.ageRating ? ` · ${item.ageRating}` : ""}{item.durationMinutes ? ` · ${item.durationMinutes} мин` : ""}</option>)}</select><p className="text-[11px] text-muted-foreground">При выборе подставим название, жанр и постер. Хронометраж поможет рассчитать окончание и время следующего эфира.</p></div>;
+  return <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Выбрать карточку из архива (необязательно)</label><select value={value} onChange={event => onChange(items.find(item => String(item.id) === event.target.value) ?? null)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="">Без карточки из архива</option>{items.map(item => <option key={item.id} value={item.id}>{item.title}{item.ageRating ? ` · ${item.ageRating}` : ""}{item.durationMinutes ? ` · ${item.durationMinutes} мин` : ""}</option>)}</select><p className="text-[11px] text-muted-foreground">Подставим название и постер; тип передачи выберите отдельно. Хронометраж поможет рассчитать окончание и время следующего эфира.</p></div>;
 }
 
 function ScheduleTab() {
@@ -1043,7 +1069,7 @@ function ScheduleTab() {
       {showForm && <form onSubmit={createItem} className="flex animate-in slide-in-from-top-4 flex-col gap-4 border-b bg-card p-5 sm:p-6">
         <div><h3 className="font-bold">Новая передача</h3><p className="text-xs text-muted-foreground">{form.scheduleDate ? `Будет добавлена на ${scheduleDateText(scheduleDateFromISO(form.scheduleDate))}.` : `Будет добавлена в недельный шаблон: ${DAYS[form.dayOfWeek]}.`}</p></div>
         <ScheduleProgramPicker items={archivePrograms} value={form.programId} onChange={program => setForm(prev => {
-          const next = { ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, genre: program?.genre ?? prev.genre, imageUrl: program?.posterUrl ?? prev.imageUrl };
+          const next = { ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, imageUrl: program?.posterUrl ?? prev.imageUrl };
           if (!prev.timeSlot && program?.durationMinutes) {
             const suggestion = suggestedStartFor(next);
             if (suggestion) return applyScheduleEstimate(next, suggestion);
@@ -1056,7 +1082,7 @@ function ScheduleTab() {
 
       {editingItem && <form onSubmit={saveItem} className="flex animate-in slide-in-from-top-4 flex-col gap-4 border-b border-primary/20 bg-primary/5 p-5 sm:p-6">
         <div className="flex items-center justify-between"><div><h3 className="font-bold">Редактирование программы #{editingItem.id}</h3><p className="text-xs text-muted-foreground">{editingItem.scheduleDate ? "Запись на конкретную дату" : "Недельный шаблон"}</p></div><button type="button" onClick={() => setEditingItem(null)} className="text-sm text-muted-foreground hover:text-foreground">Закрыть</button></div>
-        <ScheduleProgramPicker items={archivePrograms} value={editingItem.programId} onChange={program => setEditingItem(prev => prev ? { ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, genre: program?.genre ?? prev.genre, imageUrl: program?.posterUrl ?? prev.imageUrl } : prev)} />
+        <ScheduleProgramPicker items={archivePrograms} value={editingItem.programId} onChange={program => setEditingItem(prev => prev ? { ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, imageUrl: program?.posterUrl ?? prev.imageUrl } : prev)} />
         {dateForm(editingItem, next => setEditingItem(prev => prev ? { ...prev, ...next } : prev), editFileRef, true)}
         <div className="flex justify-end"><Button type="submit" disabled={saving || editUploading} className="font-bold">{saving ? "Сохранение…" : "Сохранить"}</Button></div>
       </form>}
