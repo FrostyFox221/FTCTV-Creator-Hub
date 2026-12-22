@@ -362,6 +362,12 @@ function PostsTab() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingPost, setEditingPost] = useState<{ id: number; title: string; content: string; images: string[] } | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [newsView, setNewsView] = useState<"news" | "sludge" | "pending">("news");
+  const allPosts = (posts?.posts ?? []) as any[];
+  const newsPosts = allPosts.filter(p => p.source !== "telegram" || !["junk", "pending"].includes(p.aiDisposition));
+  const sludgePosts = allPosts.filter(p => p.source === "telegram" && p.aiDisposition === "junk");
+  const pendingPosts = allPosts.filter(p => p.source === "telegram" && p.aiDisposition === "pending");
+  const visiblePosts = newsView === "sludge" ? sludgePosts : newsView === "pending" ? pendingPosts : newsPosts;
 
   const handleDelete = async (id: number) => {
     if (!confirm("Удалить новость? Действие необратимо.")) return;
@@ -413,13 +419,33 @@ function PostsTab() {
     }
   };
 
+  const handleTelegramDisposition = async (id: number, disposition: "news" | "junk") => {
+    try {
+      await fetchWithToken(`/api/posts/${id}/moderation`, { method: "PUT", body: JSON.stringify({ disposition }) });
+      toast({ title: disposition === "news" ? "Пост возвращён в новости" : "Пост перемещён в Шлаконакопитель" });
+      refetch();
+    } catch (e: any) {
+      toast({ title: "Ошибка", description: e.message, variant: "destructive" });
+    }
+  };
+
   return (
     <div className="flex flex-col">
-      <div className="p-6 border-b flex justify-between items-center bg-secondary/30">
-        <h2 className="text-xl font-bold uppercase tracking-tight">Список новостей</h2>
-        <Button onClick={() => setShowNewForm(!showNewForm)} className="uppercase font-bold tracking-wider text-xs rounded-full gap-1">
-          {showNewForm ? "Отмена" : <><Plus className="w-4 h-4" /> Добавить новость</>}
-        </Button>
+      <div className="p-4 sm:p-6 border-b bg-secondary/30 flex flex-col gap-4">
+        <div className="flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <div className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">FTCTV SIGNAL</div>
+            <h2 className="text-xl font-bold uppercase tracking-tight">{newsView === "news" ? "Новости" : newsView === "sludge" ? "Шлаконакопитель" : "На проверку"}</h2>
+          </div>
+          {newsView === "news" && <Button onClick={() => setShowNewForm(!showNewForm)} className="uppercase font-bold tracking-wider text-xs rounded-full gap-1">
+            {showNewForm ? "Отмена" : <><Plus className="w-4 h-4" /> Добавить новость</>}
+          </Button>}
+        </div>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Фильтр новостей">
+          <Button type="button" size="sm" variant={newsView === "news" ? "default" : "outline"} onClick={() => setNewsView("news")}>Новости ({newsPosts.length})</Button>
+          <Button type="button" size="sm" variant={newsView === "sludge" ? "default" : "outline"} onClick={() => setNewsView("sludge")}>Шлаконакопитель ({sludgePosts.length})</Button>
+          <Button type="button" size="sm" variant={newsView === "pending" ? "default" : "outline"} onClick={() => setNewsView("pending")}>На проверку ({pendingPosts.length})</Button>
+        </div>
       </div>
 
       {showNewForm && (
@@ -492,11 +518,11 @@ function PostsTab() {
               <th className="p-4">Заголовок</th>
               <th className="p-4 w-28">Источник</th>
               <th className="p-4 w-36">Дата</th>
-              <th className="p-4 pr-6 w-28 text-right">Действия</th>
+              <th className="p-4 pr-6 min-w-48 text-right">Действия</th>
             </tr>
           </thead>
           <tbody className="divide-y">
-            {posts?.posts.map(p => (
+            {visiblePosts.map(p => (
               <tr key={p.id} className="hover:bg-muted/30 transition-colors group">
                 <td className="p-4 pl-6 font-mono text-xs text-muted-foreground">{p.id}</td>
                 <td className="p-4">
@@ -508,38 +534,49 @@ function PostsTab() {
                     </div>
                   )}
                 </td>
-                <td className="p-4 font-semibold max-w-xs truncate pr-4">{p.title}</td>
+                <td className="p-4 max-w-lg pr-4">
+                  <div className="font-semibold">{p.title}</div>
+                  {p.source === "telegram" && p.aiReason && <div className="mt-1 text-[11px] text-muted-foreground">Локальный фильтр: {p.aiDisposition === "news" ? "новость" : p.aiDisposition === "junk" ? "шум" : "не классифицировано, пост опубликован автоматически"} · {p.aiReason}</div>}
+                </td>
                 <td className="p-4">
                   <span className={`px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${p.source === 'telegram' ? 'bg-[#0088cc]/10 text-[#0088cc]' : 'bg-primary/10 text-primary'}`}>
                     {p.source}
                   </span>
                 </td>
                 <td className="p-4 text-xs text-muted-foreground">{formatDate(p.createdAt)}</td>
-                <td className="p-4 pr-6 text-right flex items-center justify-end gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setEditingPost(editingPost?.id === p.id ? null : { id: p.id, title: p.title, content: p.content, images: p.images ?? [] })}
-                    className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full"
-                    title="Редактировать"
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => handleDelete(p.id)}
-                    className="h-8 w-8 text-destructive/70 hover:text-destructive hover:bg-destructive/10 rounded-full"
-                    title="Удалить"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+                <td className="p-4 pr-6 text-right">
+                  <div className="flex flex-wrap items-center justify-end gap-1">
+                    {p.source === "telegram" && newsView === "pending" && <>
+                      <Button type="button" size="sm" variant="outline" onClick={() => handleTelegramDisposition(p.id, "news")}>В новости</Button>
+                      <Button type="button" size="sm" variant="outline" onClick={() => handleTelegramDisposition(p.id, "junk")}>В Шлаконакопитель</Button>
+                    </>}
+                    {p.source === "telegram" && newsView === "sludge" && <Button type="button" size="sm" variant="outline" onClick={() => handleTelegramDisposition(p.id, "news")}>Вернуть в новости</Button>}
+                    {p.source === "telegram" && newsView === "news" && <Button type="button" size="sm" variant="ghost" onClick={() => handleTelegramDisposition(p.id, "junk")} title="Переместить в Шлаконакопитель">В Шлаконакопитель</Button>}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setEditingPost(editingPost?.id === p.id ? null : { id: p.id, title: p.title, content: p.content, images: p.images ?? [] })}
+                      className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full"
+                      title="Редактировать"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleDelete(p.id)}
+                      className="h-8 w-8 text-destructive/70 hover:text-destructive hover:bg-destructive/10 rounded-full"
+                      title="Удалить"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
                 </td>
               </tr>
             ))}
-            {posts?.posts.length === 0 && (
+            {visiblePosts.length === 0 && (
               <tr>
-                <td colSpan={6} className="p-10 text-center text-muted-foreground">Нет постов</td>
+                <td colSpan={6} className="p-10 text-center text-muted-foreground">{newsView === "sludge" ? "Шлаконакопитель пока пуст" : newsView === "pending" ? "Нет постов, ожидающих проверки" : "Нет постов"}</td>
               </tr>
             )}
           </tbody>
@@ -841,11 +878,11 @@ function scheduleWeekday(date: Date) { return (date.getDay() + 6) % 7; }
 function scheduleDateText(date: Date) { return `${DAYS[scheduleWeekday(date)]}, ${date.getDate()} ${MONTHS_GEN[date.getMonth()]}`; }
 
 interface ScheduleFormData {
-  dayOfWeek: number; timeSlot: string; title: string; genre: string;
+  dayOfWeek: number; timeSlot: string; title: string; genre: string; programType: string;
   date: string; scheduleDate: string; programId: string; imageUrl: string; isPremiere: boolean; isLiveShow: boolean;
 }
 type AdminScheduleItem = {
-  id: number; dayOfWeek: number; timeSlot: string; title: string; genre?: string | null;
+  id: number; dayOfWeek: number; timeSlot: string; title: string; genre?: string | null; programType?: string | null;
   description?: string | null; date?: string | null; scheduleDate?: string | null; programId?: number | null;
   imageUrl?: string | null; isPremiere?: boolean; isLiveShow?: boolean;
 };
@@ -914,9 +951,9 @@ function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload, 
       </div>
       <div className="flex flex-col gap-2">
         <label className="font-bold uppercase text-xs text-muted-foreground tracking-wider">Тип передачи (необязательно)</label>
-        <select value={f.genre} onChange={(e) => set({ ...f, genre: e.target.value })} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+        <select value={f.programType} onChange={(e) => set({ ...f, programType: e.target.value })} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
           <option value="">Не выбран</option>
-          {f.genre && !SCHEDULE_PROGRAM_TYPES.includes(f.genre) && <option value={f.genre}>Сохранённое значение: {f.genre}</option>}
+          {f.programType && !SCHEDULE_PROGRAM_TYPES.includes(f.programType) && <option value={f.programType}>Сохранённое значение: {f.programType}</option>}
           {SCHEDULE_PROGRAM_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
         </select>
         <p className="text-[11px] text-muted-foreground">Тип отображается в расписании и не меняет жанр в карточке программы.</p>
@@ -950,7 +987,7 @@ function ScheduleFormFields({ f, set, fileRef, isUploading, progress, onUpload, 
 }
 
 function ScheduleProgramPicker({ items, value, onChange }: { items: ProgramArchiveItem[]; value: string; onChange: (item: ProgramArchiveItem | null) => void }) {
-  return <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Выбрать карточку из архива (необязательно)</label><select value={value} onChange={event => onChange(items.find(item => String(item.id) === event.target.value) ?? null)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="">Без карточки из архива</option>{items.map(item => <option key={item.id} value={item.id}>{item.title}{item.ageRating ? ` · ${item.ageRating}` : ""}{item.durationMinutes ? ` · ${item.durationMinutes} мин` : ""}</option>)}</select><p className="text-[11px] text-muted-foreground">Подставим название и постер; тип передачи выберите отдельно. Хронометраж поможет рассчитать окончание и время следующего эфира.</p></div>;
+  return <div className="flex flex-col gap-2 md:col-span-2"><label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Выбрать карточку из архива (необязательно)</label><select value={value} onChange={event => onChange(items.find(item => String(item.id) === event.target.value) ?? null)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="">Без карточки из архива</option>{items.map(item => <option key={item.id} value={item.id}>{item.title}{item.ageRating ? ` · ${item.ageRating}` : ""}{item.durationMinutes ? ` · ${item.durationMinutes} мин` : ""}</option>)}</select><p className="text-[11px] text-muted-foreground">Подставим название, жанр и постер карточки. Тип передачи для сетки задаётся отдельно; хронометраж поможет рассчитать окончание.</p></div>;
 }
 
 function ScheduleTab() {
@@ -961,7 +998,7 @@ function ScheduleTab() {
   const today = scheduleSiteToday();
   const [selectedDate, setSelectedDate] = useState(() => scheduleISO(today));
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState<ScheduleFormData>(() => ({ dayOfWeek: scheduleWeekday(today), timeSlot: "", title: "", genre: "", date: "", scheduleDate: scheduleISO(today), programId: "", imageUrl: "", isPremiere: false, isLiveShow: false }));
+  const [form, setForm] = useState<ScheduleFormData>(() => ({ dayOfWeek: scheduleWeekday(today), timeSlot: "", title: "", genre: "", programType: "", date: "", scheduleDate: scheduleISO(today), programId: "", imageUrl: "", isPremiere: false, isLiveShow: false }));
   const [submitting, setSubmitting] = useState(false);
   const [editingItem, setEditingItem] = useState<null | ({ id: number } & ScheduleFormData)>(null);
   const [saving, setSaving] = useState(false);
@@ -1017,9 +1054,9 @@ function ScheduleTab() {
     const scheduleDate = form.scheduleDate || null;
     const dayOfWeek = scheduleDate ? scheduleWeekday(scheduleDateFromISO(scheduleDate)) : form.dayOfWeek;
     try {
-      await fetchWithToken("/api/schedule", { method: "POST", body: JSON.stringify({ ...form, dayOfWeek, scheduleDate, programId: form.programId ? Number(form.programId) : null, genre: form.genre || null, date: form.date || null, imageUrl: form.imageUrl || null }) });
+      await fetchWithToken("/api/schedule", { method: "POST", body: JSON.stringify({ ...form, dayOfWeek, scheduleDate, programId: form.programId ? Number(form.programId) : null, genre: form.genre || null, programType: form.programType || null, date: form.date || null, imageUrl: form.imageUrl || null }) });
       toast({ title: "Программа добавлена" });
-      setForm({ dayOfWeek, timeSlot: "", title: "", genre: "", date: "", scheduleDate: scheduleDate ?? "", programId: "", imageUrl: "", isPremiere: false, isLiveShow: false });
+      setForm({ dayOfWeek, timeSlot: "", title: "", genre: "", programType: "", date: "", scheduleDate: scheduleDate ?? "", programId: "", imageUrl: "", isPremiere: false, isLiveShow: false });
       refetch();
     } catch (error: any) { toast({ title: "Ошибка", description: error.message, variant: "destructive" }); }
     finally { setSubmitting(false); }
@@ -1030,7 +1067,7 @@ function ScheduleTab() {
     const scheduleDate = editingItem.scheduleDate || null;
     const dayOfWeek = scheduleDate ? scheduleWeekday(scheduleDateFromISO(scheduleDate)) : editingItem.dayOfWeek;
     try {
-      await fetchWithToken(`/api/schedule/${editingItem.id}`, { method: "PUT", body: JSON.stringify({ ...editingItem, dayOfWeek, scheduleDate, programId: editingItem.programId ? Number(editingItem.programId) : null, genre: editingItem.genre || null, date: editingItem.date || null, imageUrl: editingItem.imageUrl || null }) });
+      await fetchWithToken(`/api/schedule/${editingItem.id}`, { method: "PUT", body: JSON.stringify({ ...editingItem, dayOfWeek, scheduleDate, programId: editingItem.programId ? Number(editingItem.programId) : null, genre: editingItem.genre || null, programType: editingItem.programType || null, date: editingItem.date || null, imageUrl: editingItem.imageUrl || null }) });
       toast({ title: "Программа обновлена" }); setEditingItem(null); refetch();
     } catch (error: any) { toast({ title: "Ошибка", description: error.message, variant: "destructive" }); }
     finally { setSaving(false); }
@@ -1040,7 +1077,7 @@ function ScheduleTab() {
     try { await fetchWithToken(`/api/schedule/${id}`, { method: "DELETE" }); toast({ title: "Программа удалена" }); refetch(); }
     catch (error: any) { toast({ title: "Ошибка", description: error.message, variant: "destructive" }); }
   };
-  const edit = (item: AdminScheduleItem) => setEditingItem({ id: item.id, dayOfWeek: item.dayOfWeek, timeSlot: item.timeSlot, title: item.title, genre: item.genre ?? "", date: item.date ?? "", scheduleDate: item.scheduleDate ?? "", programId: item.programId ? String(item.programId) : "", imageUrl: item.imageUrl ?? "", isPremiere: !!item.isPremiere, isLiveShow: !!item.isLiveShow });
+  const edit = (item: AdminScheduleItem) => setEditingItem({ id: item.id, dayOfWeek: item.dayOfWeek, timeSlot: item.timeSlot, title: item.title, genre: item.genre ?? "", programType: item.programType ?? "", date: item.date ?? "", scheduleDate: item.scheduleDate ?? "", programId: item.programId ? String(item.programId) : "", imageUrl: item.imageUrl ?? "", isPremiere: !!item.isPremiere, isLiveShow: !!item.isLiveShow });
   const dateForm = (value: ScheduleFormData | (ScheduleFormData & { id: number }), set: (next: ScheduleFormData) => void, fileRef: React.RefObject<HTMLInputElement | null>, isEdit: boolean) => {
     const selectedProgram = archivePrograms.find(program => String(program.id) === value.programId);
     const estimatedEnd = estimateScheduleEnd(value.timeSlot, selectedProgram?.durationMinutes);
@@ -1052,7 +1089,7 @@ function ScheduleTab() {
     <div className="flex flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-secondary/30 p-5 sm:p-6">
         <div><h2 className="text-xl font-bold uppercase tracking-tight">Программа передач</h2><p className="mt-1 text-xs text-muted-foreground">Планирование по датам · окно на 14 дней · недельные шаблоны сохранены</p></div>
-        <Button onClick={() => { const opening = !showForm; setShowForm(opening); setEditingItem(null); if (opening) setForm({ dayOfWeek: weekday, timeSlot: "", title: "", genre: "", date: "", scheduleDate: selectedDate, programId: "", imageUrl: "", isPremiere: false, isLiveShow: false }); }} className="gap-1 rounded-full text-xs font-bold uppercase tracking-wider">
+        <Button onClick={() => { const opening = !showForm; setShowForm(opening); setEditingItem(null); if (opening) setForm({ dayOfWeek: weekday, timeSlot: "", title: "", genre: "", programType: "", date: "", scheduleDate: selectedDate, programId: "", imageUrl: "", isPremiere: false, isLiveShow: false }); }} className="gap-1 rounded-full text-xs font-bold uppercase tracking-wider">
           {showForm ? "Отмена" : <><Plus className="h-4 w-4" /> Добавить в этот день</>}
         </Button>
       </div>
@@ -1069,7 +1106,7 @@ function ScheduleTab() {
       {showForm && <form onSubmit={createItem} className="flex animate-in slide-in-from-top-4 flex-col gap-4 border-b bg-card p-5 sm:p-6">
         <div><h3 className="font-bold">Новая передача</h3><p className="text-xs text-muted-foreground">{form.scheduleDate ? `Будет добавлена на ${scheduleDateText(scheduleDateFromISO(form.scheduleDate))}.` : `Будет добавлена в недельный шаблон: ${DAYS[form.dayOfWeek]}.`}</p></div>
         <ScheduleProgramPicker items={archivePrograms} value={form.programId} onChange={program => setForm(prev => {
-          const next = { ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, imageUrl: program?.posterUrl ?? prev.imageUrl };
+          const next = { ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, genre: program?.genre ?? prev.genre, imageUrl: program?.posterUrl ?? prev.imageUrl };
           if (!prev.timeSlot && program?.durationMinutes) {
             const suggestion = suggestedStartFor(next);
             if (suggestion) return applyScheduleEstimate(next, suggestion);
@@ -1082,7 +1119,7 @@ function ScheduleTab() {
 
       {editingItem && <form onSubmit={saveItem} className="flex animate-in slide-in-from-top-4 flex-col gap-4 border-b border-primary/20 bg-primary/5 p-5 sm:p-6">
         <div className="flex items-center justify-between"><div><h3 className="font-bold">Редактирование программы #{editingItem.id}</h3><p className="text-xs text-muted-foreground">{editingItem.scheduleDate ? "Запись на конкретную дату" : "Недельный шаблон"}</p></div><button type="button" onClick={() => setEditingItem(null)} className="text-sm text-muted-foreground hover:text-foreground">Закрыть</button></div>
-        <ScheduleProgramPicker items={archivePrograms} value={editingItem.programId} onChange={program => setEditingItem(prev => prev ? { ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, imageUrl: program?.posterUrl ?? prev.imageUrl } : prev)} />
+        <ScheduleProgramPicker items={archivePrograms} value={editingItem.programId} onChange={program => setEditingItem(prev => prev ? { ...prev, programId: program ? String(program.id) : "", title: program?.title ?? prev.title, genre: program?.genre ?? prev.genre, imageUrl: program?.posterUrl ?? prev.imageUrl } : prev)} />
         {dateForm(editingItem, next => setEditingItem(prev => prev ? { ...prev, ...next } : prev), editFileRef, true)}
         <div className="flex justify-end"><Button type="submit" disabled={saving || editUploading} className="font-bold">{saving ? "Сохранение…" : "Сохранить"}</Button></div>
       </form>}
@@ -1095,7 +1132,7 @@ function ScheduleTab() {
             return <div key={`${item.id}-${item.scheduleDate ?? "weekly"}`} className={`group flex items-center gap-3 px-3 py-3 transition hover:bg-muted/30 sm:px-4 ${index ? "border-t" : ""}`}>
               <div className="w-[58px] shrink-0"><span className="block text-sm font-black tabular-nums text-primary">{item.timeSlot}</span>{estimatedEnd && <span className="block text-[9px] font-medium tabular-nums text-muted-foreground">до {formatScheduleEstimate(estimatedEnd)}</span>}</div>
               {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-12 w-[76px] shrink-0 rounded-lg border object-cover" /> : <div className="grid h-12 w-[76px] shrink-0 place-items-center rounded-lg bg-secondary text-[9px] font-bold tracking-widest text-muted-foreground">FTCTV</div>}
-              <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1.5"><p className="truncate text-sm font-bold">{item.title}</p>{item.scheduleDate ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">НА ДАТУ</span> : <span className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-bold text-muted-foreground">ШАБЛОН</span>}{item.isPremiere && <Star className="h-3 w-3 fill-amber-500 text-amber-500" />}{item.isLiveShow && <Radio className="h-3 w-3 text-red-500" />}</div><p className="truncate text-xs text-muted-foreground">{item.genre || item.date || ""}</p></div>
+              <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1.5"><p className="truncate text-sm font-bold">{item.title}</p>{item.scheduleDate ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">НА ДАТУ</span> : <span className="rounded-full bg-muted px-2 py-0.5 text-[9px] font-bold text-muted-foreground">ШАБЛОН</span>}{item.isPremiere && <Star className="h-3 w-3 fill-amber-500 text-amber-500" />}{item.isLiveShow && <Radio className="h-3 w-3 text-red-500" />}</div><p className="truncate text-xs text-muted-foreground">{item.programType || item.genre || item.date || ""}</p></div>
               <div className="flex shrink-0 items-center gap-1">
                 <Button type="button" variant="ghost" size="icon" aria-label={`Редактировать: ${item.title}`} title="Редактировать передачу" onClick={() => edit(item)} className="h-9 w-9 text-primary hover:bg-primary/10"><Edit2 className="h-4 w-4" /></Button>
                 <Button type="button" variant="ghost" size="icon" aria-label={`Удалить: ${item.title}`} title="Удалить передачу" onClick={() => deleteItem(item.id)} className="h-9 w-9 text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button>
@@ -1227,6 +1264,11 @@ function ProgramsTab() {
 }
 
 
+const LIVE_REGION_OPTIONS = [
+  { key: "farEast", label: "Дальний Восток" },
+  { key: "moscow", label: "Московский регион" },
+] as const;
+
 function LiveTab() {
   const { data: live, refetch } = useGetLivestream({ query: { queryKey: ["livestream"] } });
   const { fetchWithToken, isLoading } = useAdminFetch();
@@ -1245,6 +1287,10 @@ function LiveTab() {
   const [newSource, setNewSource] = useState({ label: "", streamUrl: "", streamType: "youtube" });
   const [showAddSource, setShowAddSource] = useState(false);
   const [sourcesLoading, setSourcesLoading] = useState(false);
+  const [regionalForm, setRegionalForm] = useState({
+    farEast: { streamUrl: "", streamType: "youtube" },
+    moscow: { streamUrl: "", streamType: "youtube" },
+  });
 
   const fetchSources = async () => {
     try {
@@ -1266,6 +1312,31 @@ function LiveTab() {
   }, [live]);
 
   useEffect(() => { fetchSources(); }, []);
+
+  useEffect(() => {
+    const regionalStreams = (live as any)?.regionalStreams;
+    if (regionalStreams) setRegionalForm(current => ({
+      farEast: regionalStreams.farEast ? { ...current.farEast, ...regionalStreams.farEast } : current.farEast,
+      moscow: regionalStreams.moscow ? { ...current.moscow, ...regionalStreams.moscow } : current.moscow,
+    }));
+  }, [live]);
+
+  const handleSaveRegional = async (region: "farEast" | "moscow") => {
+    const stream = regionalForm[region];
+    if (!stream.streamUrl.trim()) {
+      toast({ title: "Укажите ссылку на региональный поток", variant: "destructive" });
+      return;
+    }
+    setSourcesLoading(true);
+    try {
+      await fetchWithToken(`/api/livestream/regions/${region}`, { method: "PUT", body: JSON.stringify(stream) });
+      toast({ title: `Поток «${region === "farEast" ? "Дальний Восток" : "Московский регион"}» сохранён` });
+      refetch();
+      fetchSources();
+    } catch (e: any) {
+      toast({ title: "Ошибка", description: e.message, variant: "destructive" });
+    } finally { setSourcesLoading(false); }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1324,6 +1395,7 @@ function LiveTab() {
     } finally { setSourcesLoading(false); }
   };
 
+  const ordinarySources = sources.filter(source => !String(source.label).startsWith("Региональный поток:"));
   const platformLabel = (t: string) => t === "youtube" ? "YouTube" : t === "vk" ? "ВКонтакте" : t === "telegram" ? "Telegram" : t;
 
   return (
@@ -1348,6 +1420,26 @@ function LiveTab() {
           <span className="ml-3 text-sm font-bold uppercase tracking-wider">{form.isLive ? 'Включен' : 'Выключен'}</span>
         </label>
       </div>
+
+      {/* Independent regional streams */}
+      <section className="rounded-xl border p-4 sm:p-5 space-y-4">
+        <div>
+          <h3 className="font-bold uppercase tracking-tight text-sm">Региональные потоки</h3>
+          <p className="mt-1 text-xs text-muted-foreground">Эти ссылки не меняют основной эфир. Каждый зритель выбирает регион самостоятельно.</p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {LIVE_REGION_OPTIONS.map(region => (
+            <div key={region.key} className="space-y-3 rounded-lg bg-secondary/30 p-4">
+              <h4 className="text-sm font-bold">{region.label}</h4>
+              <select value={regionalForm[region.key].streamType} onChange={e => setRegionalForm(current => ({ ...current, [region.key]: { ...current[region.key], streamType: e.target.value } }))} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                <option value="youtube">YouTube</option><option value="vk">ВКонтакте</option><option value="telegram">Telegram</option>
+              </select>
+              <Input value={regionalForm[region.key].streamUrl} onChange={e => setRegionalForm(current => ({ ...current, [region.key]: { ...current[region.key], streamUrl: e.target.value } }))} placeholder="Ссылка или ID видео" />
+              <Button type="button" size="sm" onClick={() => handleSaveRegional(region.key)} disabled={sourcesLoading} className="w-full">Сохранить поток</Button>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Sources list */}
       <div className="border rounded-xl overflow-hidden">
@@ -1379,11 +1471,11 @@ function LiveTab() {
           </div>
         )}
 
-        {sources.length === 0 ? (
+        {ordinarySources.length === 0 ? (
           <div className="p-6 text-center text-sm text-muted-foreground">Нет сохранённых источников</div>
         ) : (
           <div className="divide-y">
-            {sources.map(s => (
+            {ordinarySources.map(s => (
               <div key={s.id} className={`p-3 flex items-center gap-3 ${s.isActive ? 'bg-primary/5' : ''}`}>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
@@ -1458,11 +1550,11 @@ function TelegramTab() {
 
   const handleSync = async () => {
     try {
-      const res = await fetchWithToken<{synced: number, errors: number}>('/api/telegram/sync', {
+      const res = await fetchWithToken<{synced: number, errors: number, newsImported?: number, movedToSludge?: number, needsReview?: number}>('/api/telegram/sync', {
         method: "POST",
         body: JSON.stringify({ limit: 10 })
       });
-      toast({ title: "Синхронизация завершена", description: `Загружено постов: ${res.synced}` });
+      toast({ title: "Синхронизация завершена", description: `Новости: ${res.newsImported ?? 0} · в Шлаконакопитель: ${res.movedToSludge ?? 0} · на проверку: ${res.needsReview ?? 0}` });
       refetch();
     } catch (e: any) {
       toast({ title: "Ошибка", description: e.message, variant: "destructive" });

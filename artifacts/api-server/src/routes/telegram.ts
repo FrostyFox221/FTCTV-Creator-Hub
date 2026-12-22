@@ -4,6 +4,7 @@ import { postsTable, settingsTable } from "@workspace/db";
 import { eq, count } from "drizzle-orm";
 import { SyncTelegramBody } from "@workspace/api-zod";
 import { requireBroadcastManager } from "../lib/role-auth";
+import { classifyTelegramPost, rememberTelegramPost } from "../lib/telegram-moderation";
 
 const router = Router();
 
@@ -85,6 +86,9 @@ router.post("/telegram/sync", requireBroadcastManager, async (req, res) => {
     let synced = 0;
     let skipped = 0;
     let errors = 0;
+    let newsImported = 0;
+    let movedToSludge = 0;
+    let needsReview = 0;
 
     try {
       const limit = body.limit ?? 50;
@@ -112,6 +116,7 @@ router.post("/telegram/sync", requireBroadcastManager, async (req, res) => {
 
           if (existing.length > 0) { skipped++; continue; }
 
+          const moderation = await classifyTelegramPost(processed.content);
           await db.insert(postsTable).values({
             title: processed.title,
             content: processed.content,
@@ -119,9 +124,17 @@ router.post("/telegram/sync", requireBroadcastManager, async (req, res) => {
             videoUrl: processed.videoUrl,
             source: "telegram",
             telegramMessageId: processed.telegramMessageId,
-            published: true,
+            aiDisposition: moderation.disposition,
+            aiReason: moderation.reason,
+            aiConfidence: moderation.confidence,
+            // Fail open: only an explicit AI junk classification is quarantined.
+            published: moderation.disposition !== "junk",
           });
+          rememberTelegramPost(processed.content);
           synced++;
+          if (moderation.disposition === "news") newsImported++;
+          else if (moderation.disposition === "junk") movedToSludge++;
+          else needsReview++;
         } catch {
           errors++;
         }
@@ -139,6 +152,9 @@ router.post("/telegram/sync", requireBroadcastManager, async (req, res) => {
         synced: 0,
         skipped: 0,
         errors: 1,
+        newsImported,
+        movedToSludge,
+        needsReview,
         message: `Sync failed: ${e.message}`,
       }); return;
     }
@@ -147,6 +163,9 @@ router.post("/telegram/sync", requireBroadcastManager, async (req, res) => {
       synced,
       skipped,
       errors,
+      newsImported,
+      movedToSludge,
+      needsReview,
       message: `Synced ${synced} posts, skipped ${skipped}`,
     });
   } catch (err) {

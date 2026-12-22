@@ -133,6 +133,29 @@ router.put("/posts/:id", requireContentEditor, async (req, res) => {
   }
 });
 
+router.put("/posts/:id/moderation", requireContentEditor, async (req, res) => {
+  try {
+    const { id } = UpdatePostParams.parse({ id: Number(req.params.id) });
+    const disposition = req.body?.disposition;
+    if (disposition !== "news" && disposition !== "junk") {
+      return res.status(400).json({ error: "disposition must be news or junk" });
+    }
+    const [post] = await db.select().from(postsTable).where(eq(postsTable.id, id));
+    if (!post) return res.status(404).json({ error: "Post not found" });
+    if (post.source !== "telegram") return res.status(400).json({ error: "Only Telegram posts can be moved by AI moderation" });
+    await db.update(postsTable).set({
+      aiDisposition: disposition,
+      aiReason: "Решение редактора",
+      published: disposition === "news",
+      updatedAt: new Date(),
+    }).where(eq(postsTable.id, id));
+    return res.json({ ok: true, id, disposition, published: disposition === "news" });
+  } catch (err) {
+    req.log.error({ err }, "Failed to update Telegram moderation status");
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.delete("/posts/:id", requireContentEditor, async (req, res) => {
   try {
     const { id } = DeletePostParams.parse({ id: Number(req.params.id) });

@@ -10,6 +10,7 @@ type DatedScheduleItem = {
   title: string;
   description?: string | null;
   genre?: string | null;
+  programType?: string | null;
   date?: string | null;
   scheduleDate?: string | null;
   programId?: number | null;
@@ -182,7 +183,7 @@ export default function MediaSchedule() {
                       </div>
                       {item.programAgeRating && <span className="mt-0.5 shrink-0 rounded-full border border-muted-foreground/40 px-1.5 py-1 text-[9px] font-bold leading-none text-muted-foreground sm:text-[10px]">{item.programAgeRating}</span>}
                     </div>
-                    {(item.genre || item.description) && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{item.genre}{item.genre && item.description ? " · " : ""}{item.description}</p>}
+                    {((item.programType || item.genre) || item.description) && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{item.programType || item.genre}{(item.programType || item.genre) && item.description ? " · " : ""}{item.description}</p>}
                     {item.date && <p className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-muted-foreground"><Clock3 className="h-3 w-3" />{item.date}</p>}
                     {item.imageUrl ? <img src={item.imageUrl} alt="" loading="lazy" className="mt-4 aspect-video w-full max-w-[440px] rounded-xl object-cover" /> : <div className="mt-4 grid aspect-video w-full max-w-[440px] place-items-center rounded-xl bg-gradient-to-br from-[#282524] to-[#4b375f] text-xs font-black uppercase tracking-[.15em] text-white/75">FTCTV</div>}
                   </div>

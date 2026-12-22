@@ -10,6 +10,7 @@ export const scheduleTable = mysqlTable("schedule", {
   title: text("title").notNull(),
   description: text("description"),
   genre: text("genre"),
+  programType: text("program_type"),
   date: text("date"), // optional display note / episode date
   scheduleDate: text("schedule_date"), // nullable YYYY-MM-DD; null keeps a weekly template
   programId: int("program_id").references(() => programsTable.id, { onDelete: "set null" }),
