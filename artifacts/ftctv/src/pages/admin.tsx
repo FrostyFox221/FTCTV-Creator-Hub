@@ -434,7 +434,7 @@ function PostsTab() {
       <div className="p-4 sm:p-6 border-b bg-secondary/30 flex flex-col gap-4">
         <div className="flex flex-wrap justify-between items-center gap-3">
           <div>
-            <div className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">FTCTV SIGNAL</div>
+            <div className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">FrostGuard - v1.1</div>
             <h2 className="text-xl font-bold uppercase tracking-tight">{newsView === "news" ? "Новости" : newsView === "sludge" ? "Шлаконакопитель" : "На проверку"}</h2>
           </div>
           {newsView === "news" && <Button onClick={() => setShowNewForm(!showNewForm)} className="uppercase font-bold tracking-wider text-xs rounded-full gap-1">
