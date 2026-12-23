@@ -9,9 +9,18 @@ export default function Live() {
   const { data: postsData } = useGetPosts({ limit: 3 }, { query: { queryKey: ["posts", 1, null] } });
   const { data: scheduleItems, isLoading: scheduleLoading } = useGetSchedule({ query: { queryKey: ["schedule"] } });
   const [playerLoading, setPlayerLoading] = useState(true);
+  const [selectedRegion, setSelectedRegion] = useState<"farEast" | "moscow">(() => {
+    if (typeof window === "undefined") return "farEast";
+    return window.localStorage.getItem("ftctv-live-region") === "moscow" ? "moscow" : "farEast";
+  });
 
-  // Reset loading indicator when stream source changes
-  useEffect(() => { setPlayerLoading(true); }, [livestream?.streamUrl]);
+  const regionalStreams = (livestream as any)?.regionalStreams;
+  const hasRegionalPair = !!regionalStreams?.farEast?.streamUrl && !!regionalStreams?.moscow?.streamUrl;
+  const activeStream = hasRegionalPair ? regionalStreams[selectedRegion] : livestream;
+
+  useEffect(() => { window.localStorage.setItem("ftctv-live-region", selectedRegion); }, [selectedRegion]);
+  // Reset loading indicator when the viewer switches streams.
+  useEffect(() => { setPlayerLoading(true); }, [activeStream?.streamUrl]);
 
   if (isLoading) {
     return (
@@ -25,7 +34,7 @@ export default function Live() {
   }
 
   const renderPlayer = () => {
-    if (!livestream?.streamUrl) return null;
+    if (!activeStream?.streamUrl) return null;
 
     const loadingOverlay = playerLoading ? (
       <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-zinc-900/90 transition-opacity duration-500">
@@ -34,15 +43,17 @@ export default function Live() {
       </div>
     ) : null;
 
-    if (livestream.streamType === 'youtube') {
+    if (activeStream.streamType === 'youtube') {
       let videoId = '';
-      const match = livestream.streamUrl.match(/[?&]v=([^&]+)/) || livestream.streamUrl.match(/youtu\.be\/([^?]+)/);
+      const match = activeStream.streamUrl.match(/[?&]v=([^&]+)/) || activeStream.streamUrl.match(/youtu\.be\/([^?]+)/);
       if (match) videoId = match[1];
+      else if (/^[\w-]{11}$/.test(activeStream.streamUrl)) videoId = activeStream.streamUrl;
 
       return (
         <>
           {loadingOverlay}
-          <iframe 
+          <iframe
+            key={activeStream.streamUrl}
             className="w-full h-full absolute inset-0"
             src={`https://www.youtube.com/embed/${videoId}?autoplay=1`}
             allow="autoplay; encrypted-media"
@@ -52,14 +63,15 @@ export default function Live() {
         </>
       );
     }
-    
-    if (livestream.streamType === 'vk') {
+
+    if (activeStream.streamType === 'vk') {
       return (
         <>
           {loadingOverlay}
-          <iframe 
+          <iframe
+            key={activeStream.streamUrl}
             className="w-full h-full absolute inset-0"
-            src={livestream.streamUrl} 
+            src={activeStream.streamUrl}
             allow="autoplay; encrypted-media; fullscreen; picture-in-picture;"
             onLoad={() => setPlayerLoading(false)}
           />
@@ -67,15 +79,15 @@ export default function Live() {
       );
     }
 
-    if (livestream.streamType === 'telegram') {
+    if (activeStream.streamType === 'telegram') {
       return (
         <div className="w-full h-full flex flex-col items-center justify-center bg-zinc-900 text-white p-8 relative overflow-hidden">
           <div className="absolute inset-0 bg-[#0088cc]/10" />
           <Radio className="w-16 h-16 text-[#0088cc] mb-6 animate-pulse relative z-10" />
           <h3 className="text-2xl font-bold mb-6 relative z-10">Трансляция в Telegram</h3>
-          <a 
-            href={livestream.streamUrl} 
-            target="_blank" 
+          <a
+            href={activeStream.streamUrl}
+            target="_blank"
             rel="noreferrer"
             className="bg-[#0088cc] hover:bg-[#0077b5] text-white px-8 py-4 rounded-full font-bold uppercase tracking-wider transition-colors shadow-lg shadow-[#0088cc]/20 relative z-10"
           >
@@ -200,6 +212,17 @@ export default function Live() {
             <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">FTCTV.Online</span>
           </div>
 
+          {hasRegionalPair && (
+            <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Выбор региональной трансляции">
+              <button type="button" onClick={() => setSelectedRegion("farEast")} aria-pressed={selectedRegion === "farEast"} className={`rounded-full border px-4 py-2 text-sm font-bold transition-colors ${selectedRegion === "farEast" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"}`}>
+                Вы смотрите трансляцию на Дальний Восток
+              </button>
+              <button type="button" onClick={() => setSelectedRegion("moscow")} aria-pressed={selectedRegion === "moscow"} className={`rounded-full border px-4 py-2 text-sm font-bold transition-colors ${selectedRegion === "moscow" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"}`}>
+                Вы смотрите трансляцию на Московский регион
+              </button>
+            </div>
+          )}
+
           <div className="w-full aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl relative border border-border/20 mb-8 ring-1 ring-white/10">
             {renderPlayer()}
           </div>
@@ -230,7 +253,7 @@ export default function Live() {
             <p className="text-muted-foreground text-lg md:text-xl font-light max-w-2xl mx-auto relative z-10 mb-8">
               Когда начнется следующая трансляция, плеер появится на этой странице автоматически.
             </p>
-            
+
             <div className="bg-background border rounded-2xl p-6 max-w-md w-full relative z-10 flex flex-col gap-4 shadow-sm">
               <div className="flex items-center justify-center gap-3 text-primary mb-2">
                 <Calendar className="w-5 h-5" />
@@ -239,9 +262,9 @@ export default function Live() {
               <p className="text-sm text-muted-foreground">
                 Следите за расписанием и анонсами в нашем Telegram-канале, чтобы ничего не пропустить.
               </p>
-              <a 
-                href="https://t.me/ftctv_official" 
-                target="_blank" 
+              <a
+                href="https://t.me/ftctv_official"
+                target="_blank"
                 rel="noreferrer"
                 className="mt-2 w-full bg-[#0088cc] hover:bg-[#0077b5] text-white px-6 py-3 rounded-full font-bold uppercase tracking-wider text-sm transition-colors flex items-center justify-center gap-2"
               >
@@ -261,7 +284,7 @@ export default function Live() {
                   Все новости <ChevronRight className="w-4 h-4" />
                 </Link>
               </div>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {postsData.posts.map((post) => (
                   <Link key={post.id} href={`/post/${post.id}`} className="group flex flex-col bg-card border rounded-xl overflow-hidden hover:shadow-md transition-all">

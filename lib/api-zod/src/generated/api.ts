@@ -52,6 +52,9 @@ export const GetPostsResponse = zod.object({
       updatedAt: zod.string().nullish(),
       source: zod.enum(["telegram", "admin"]),
       telegramMessageId: zod.number().nullish(),
+      aiDisposition: zod.string().optional(),
+      aiReason: zod.string().nullish(),
+      aiConfidence: zod.number().nullish(),
       published: zod.boolean().optional(),
     }),
   ),
@@ -89,6 +92,9 @@ export const GetPostResponse = zod.object({
   updatedAt: zod.string().nullish(),
   source: zod.enum(["telegram", "admin"]),
   telegramMessageId: zod.number().nullish(),
+  aiDisposition: zod.string().optional(),
+  aiReason: zod.string().nullish(),
+  aiConfidence: zod.number().nullish(),
   published: zod.boolean().optional(),
 });
 

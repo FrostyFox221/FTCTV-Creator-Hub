@@ -2,6 +2,7 @@ import { db } from "@workspace/db";
 import { postsTable, settingsTable } from "@workspace/db";
 import { eq, count } from "drizzle-orm";
 import { logger } from "./logger";
+import { classifyTelegramPost, rememberTelegramPost } from "./telegram-moderation";
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 
@@ -92,6 +93,7 @@ export async function runTelegramSync(): Promise<{ synced: number; skipped: numb
       if (existing.length > 0) { skipped++; continue; }
 
       const { title, content } = extractTitle(rawText);
+      const moderation = await classifyTelegramPost(content);
       const images: string[] = [];
       let videoUrl: string | null = null;
 
@@ -113,8 +115,13 @@ export async function runTelegramSync(): Promise<{ synced: number; skipped: numb
           videoUrl,
           source: "telegram",
           telegramMessageId: messageId,
-          published: true,
+          aiDisposition: moderation.disposition,
+          aiReason: moderation.reason,
+          aiConfidence: moderation.confidence,
+          // Fail open: provider failures must not block normal Telegram publishing.
+          published: moderation.disposition !== "junk",
         });
+        rememberTelegramPost(content);
         synced++;
       } catch {
         errors++;

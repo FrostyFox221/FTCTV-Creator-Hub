@@ -34,6 +34,11 @@ export interface Post {
   source: PostSource;
   /** @nullable */
   telegramMessageId?: number | null;
+  aiDisposition?: string;
+  /** @nullable */
+  aiReason?: string | null;
+  /** @nullable */
+  aiConfidence?: number | null;
   published?: boolean;
 }
 

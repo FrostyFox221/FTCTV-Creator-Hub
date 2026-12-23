@@ -11,6 +11,7 @@ router.get("/schedule", async (_req, res) => {
     .select({
       ...getTableColumns(scheduleTable),
       archivedTitle: programsTable.title,
+      archivedGenre: programsTable.genre,
       archivedPosterUrl: programsTable.posterUrl,
       archivedAgeRating: programsTable.ageRating,
       archivedPublished: programsTable.published,
@@ -18,9 +19,10 @@ router.get("/schedule", async (_req, res) => {
     .from(scheduleTable)
     .leftJoin(programsTable, eq(scheduleTable.programId, programsTable.id))
     .orderBy(asc(scheduleTable.dayOfWeek), asc(scheduleTable.timeSlot));
-  const items = rows.map(({ archivedTitle, archivedPosterUrl, archivedAgeRating, archivedPublished, ...item }) => ({
+  const items = rows.map(({ archivedTitle, archivedGenre, archivedPosterUrl, archivedAgeRating, archivedPublished, ...item }) => ({
     ...item,
     title: archivedPublished ? archivedTitle ?? item.title : item.title,
+    genre: archivedPublished ? archivedGenre ?? item.genre : item.genre,
     imageUrl: archivedPublished ? archivedPosterUrl ?? item.imageUrl : item.imageUrl,
     programPublished: archivedPublished ?? null,
     programAgeRating: archivedPublished ? archivedAgeRating : null,

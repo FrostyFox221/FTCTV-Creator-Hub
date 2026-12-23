@@ -17,10 +17,23 @@ async function ensureLivestream() {
   return existing[0];
 }
 
+const REGION_LABELS = { farEast: "Региональный поток: Дальний Восток", moscow: "Региональный поток: Московский регион" } as const;
+type RegionKey = keyof typeof REGION_LABELS;
+
+async function getRegionalStreams() {
+  const rows = await db.select().from(livestreamSourceTable);
+  return Object.fromEntries((Object.keys(REGION_LABELS) as RegionKey[]).map((region) => {
+    const source = rows.find((row) => row.label === REGION_LABELS[region]);
+    return [region, source ? { streamUrl: source.streamUrl, streamType: source.streamType } : null];
+  }));
+}
+
 router.get("/livestream", async (req, res) => {
   try {
     const ls = await ensureLivestream();
+    const regionalStreams = await getRegionalStreams();
     return res.json({
+      regionalStreams,
       id: ls.id,
       isLive: ls.isLive,
       streamUrl: ls.streamUrl ?? null,
@@ -56,6 +69,29 @@ router.put("/livestream", requireBroadcastManager, async (req, res) => {
   }
 });
 
+
+// Regional streams are saved as dedicated source records, but are never globally activated.
+router.put("/livestream/regions/:region", requireBroadcastManager, async (req, res) => {
+  try {
+    const region = req.params.region as RegionKey;
+    const { streamUrl, streamType } = req.body ?? {};
+    if (!Object.prototype.hasOwnProperty.call(REGION_LABELS, region)) return res.status(400).json({ error: "Unsupported region" });
+    if (typeof streamUrl !== "string" || !streamUrl.trim() || !["youtube", "vk", "telegram"].includes(streamType)) {
+      return res.status(400).json({ error: "streamUrl and a supported streamType are required" });
+    }
+    const label = REGION_LABELS[region];
+    const [existing] = await db.select().from(livestreamSourceTable).where(eq(livestreamSourceTable.label, label)).limit(1);
+    if (existing) {
+      await db.update(livestreamSourceTable).set({ streamUrl: streamUrl.trim(), streamType, isActive: false }).where(eq(livestreamSourceTable.id, existing.id));
+    } else {
+      await db.insert(livestreamSourceTable).values({ label, streamUrl: streamUrl.trim(), streamType, isActive: false });
+    }
+    return res.json(await getRegionalStreams());
+  } catch (err) {
+    req.log.error({ err }, "Regional livestream update error");
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
 
 // --- Livestream Sources ---
 
@@ -96,18 +132,19 @@ router.delete("/livestream/sources/:id", requireBroadcastManager, async (req, re
 router.put("/livestream/sources/:id/activate", requireBroadcastManager, async (req, res) => {
   try {
     const id = Number(req.params.id);
-    // Deactivate all
-    await db.update(livestreamSourceTable).set({ isActive: false });
-    // Activate selected
-    await db.update(livestreamSourceTable).set({ isActive: true }).where(eq(livestreamSourceTable.id, id));
-    // Get source and update main livestream
+    if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Invalid source id" });
     const [source] = await db.select().from(livestreamSourceTable).where(eq(livestreamSourceTable.id, id));
-    if (source) {
-      const ls = await ensureLivestream();
-      await db.update(livestreamTable)
-        .set({ streamUrl: source.streamUrl, streamType: source.streamType, updatedAt: new Date() })
-        .where(eq(livestreamTable.id, ls.id));
+    if (!source) return res.status(404).json({ error: "Stream source not found" });
+    if (Object.values(REGION_LABELS).includes(source.label as typeof REGION_LABELS[RegionKey])) {
+      return res.status(400).json({ error: "Regional streams are selected by viewers and cannot be globally activated" });
     }
+    // Only ordinary source activation updates the legacy global stream.
+    await db.update(livestreamSourceTable).set({ isActive: false });
+    await db.update(livestreamSourceTable).set({ isActive: true }).where(eq(livestreamSourceTable.id, id));
+    const ls = await ensureLivestream();
+    await db.update(livestreamTable)
+      .set({ streamUrl: source.streamUrl, streamType: source.streamType, updatedAt: new Date() })
+      .where(eq(livestreamTable.id, ls.id));
     const sources = await db.select().from(livestreamSourceTable);
     return res.json(sources);
   } catch (err) {
