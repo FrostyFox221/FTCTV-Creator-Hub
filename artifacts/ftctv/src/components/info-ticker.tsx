@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun, Wind, MapPin, ChevronDown, Search, Snowflake, TrendingUp } from "lucide-react";
+import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun, Wind, MapPin, ChevronDown, Search, TrendingUp, ChevronUp, X, CalendarDays, Droplets, ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 const CITIES = [
   "Абакан","Анапа","Архангельск","Астана","Астрахань","Алматы","Ашхабад",
@@ -27,15 +27,96 @@ const CITIES = [
 
 function WeatherIcon({ code, className }: { code: number; className?: string }) {
   const cls = className || "w-4 h-4";
-  if (code === 113) return <Sun className={cls} />;
-  if (code === 116) return <CloudSun className={cls} />;
-  if (code === 119 || code === 122) return <Cloud className={cls} />;
-  if ([143, 248, 260].includes(code)) return <CloudFog className={cls} />;
-  if ([176, 263, 266, 293, 296, 299, 302, 305, 308, 311, 314, 353, 356, 359].includes(code)) return <CloudRain className={cls} />;
-  if ([182, 185, 281, 284, 317, 320, 350, 362, 365].includes(code)) return <CloudDrizzle className={cls} />;
-  if ([179, 227, 230, 323, 326, 329, 332, 335, 338, 368, 371, 374, 377].includes(code)) return <CloudSnow className={cls} />;
-  if ([200, 386, 389, 392, 395].includes(code)) return <CloudLightning className={cls} />;
+  // Open-Meteo uses WMO codes; wttr.in uses its own codes (e.g. 113/116).
+  if (code === 0 || code === 113) return <Sun className={cls} />;
+  if ([1, 116].includes(code)) return <CloudSun className={cls} />;
+  if ([2, 3, 119, 122].includes(code)) return <Cloud className={cls} />;
+  if ([45, 48, 143, 248, 260].includes(code)) return <CloudFog className={cls} />;
+  if ([51, 53, 55, 56, 57, 182, 185, 281, 284, 317, 320, 350, 362, 365].includes(code)) return <CloudDrizzle className={cls} />;
+  if ([61, 63, 65, 66, 67, 80, 81, 82, 176, 263, 266, 293, 296, 299, 302, 305, 308, 311, 314, 353, 356, 359].includes(code)) return <CloudRain className={cls} />;
+  if ([71, 73, 75, 77, 85, 86, 179, 227, 230, 323, 326, 329, 332, 335, 338, 368, 371, 374, 377].includes(code)) return <CloudSnow className={cls} />;
+  if ([95, 96, 99, 200, 386, 389, 392, 395].includes(code)) return <CloudLightning className={cls} />;
   return <CloudSun className={cls} />;
+}
+
+function wmoDescription(code: number): string {
+  if (code === 0) return "Ясно";
+  if (code === 1) return "Преимущественно ясно";
+  if (code === 2) return "Переменная облачность";
+  if (code === 3) return "Пасмурно";
+  if ([45, 48].includes(code)) return "Туман";
+  if ([51, 53, 55, 56, 57].includes(code)) return "Морось";
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return "Дождь";
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return "Снег";
+  if ([95, 96, 99].includes(code)) return "Гроза";
+  return "Облачно";
+}
+
+async function fetchBrowserWeather(city: string, signal: AbortSignal): Promise<WeatherData> {
+  const geocodingUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
+  geocodingUrl.search = new URLSearchParams({ name: city, count: "5", language: "ru", format: "json" }).toString();
+  const geocodingResponse = await fetch(geocodingUrl, { signal });
+  if (!geocodingResponse.ok) throw new Error("Не удалось найти город.");
+  const geocodingData = await geocodingResponse.json();
+  const matches = Array.isArray(geocodingData.results) ? geocodingData.results : [];
+  const place = matches.find((item: any) => String(item.name).toLocaleLowerCase("ru") === city.toLocaleLowerCase("ru")) || matches[0];
+  if (!place) throw new Error("Город не найден в погодном сервисе.");
+
+  const forecastUrl = new URL("https://api.open-meteo.com/v1/forecast");
+  forecastUrl.search = new URLSearchParams({
+    latitude: String(place.latitude),
+    longitude: String(place.longitude),
+    current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code",
+    daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,wind_speed_10m_max,relative_humidity_2m_mean,sunrise,sunset",
+    forecast_days: "3",
+    timezone: "auto",
+  }).toString();
+  const forecastResponse = await fetch(forecastUrl, { signal });
+  if (!forecastResponse.ok) throw new Error("Не удалось получить прогноз.");
+  const data = await forecastResponse.json();
+  const current = data.current;
+  const daily = data.daily;
+  if (!current || !Array.isArray(daily?.time)) throw new Error("Сервис не вернул прогноз.");
+  const toText = (value: unknown) => value == null ? "—" : String(Math.round(Number(value)));
+  const toTime = (value?: string) => value?.match(/T(\d{2}:\d{2})/)?.[1] || value || null;
+  const forecast: WeatherForecastDay[] = daily.time.slice(0, 3).map((date: string, index: number) => {
+    const code = Number(daily.weather_code?.[index] ?? 0);
+    return {
+      date,
+      minTemp: toText(daily.temperature_2m_min?.[index]),
+      maxTemp: toText(daily.temperature_2m_max?.[index]),
+      description: wmoDescription(code),
+      weatherCode: code,
+      windSpeed: toText(daily.wind_speed_10m_max?.[index]),
+      humidity: toText(daily.relative_humidity_2m_mean?.[index]),
+      rainChance: Number(daily.precipitation_probability_max?.[index] ?? 0),
+      sunrise: toTime(daily.sunrise?.[index]),
+      sunset: toTime(daily.sunset?.[index]),
+    };
+  });
+  const currentCode = Number(current.weather_code ?? 0);
+  return {
+    temp: toText(current.temperature_2m),
+    feelsLike: toText(current.apparent_temperature),
+    description: wmoDescription(currentCode),
+    windSpeed: toText(current.wind_speed_10m),
+    humidity: toText(current.relative_humidity_2m),
+    weatherCode: currentCode,
+    forecast,
+  };
+}
+
+interface WeatherForecastDay {
+  date: string;
+  minTemp: string | number;
+  maxTemp: string | number;
+  description: string;
+  weatherCode: number;
+  windSpeed: string | number;
+  humidity: string | number;
+  rainChance: number;
+  sunrise?: string | null;
+  sunset?: string | null;
 }
 
 interface WeatherData {
@@ -45,18 +126,39 @@ interface WeatherData {
   windSpeed: string;
   humidity: string;
   weatherCode: number;
+  forecast?: WeatherForecastDay[];
 }
 
 interface CurrencyItem {
   code: string;
   value: number;
   prev: number;
+  date?: string | null;
+  previousDate?: string | null;
 }
 
 interface MetalItem {
   name: string;
   symbol: string;
   priceRub: number;
+  previousPriceRub?: number | null;
+  date?: string | null;
+  previousDate?: string | null;
+}
+
+type DetailTab = "weather" | "rates" | "metals";
+
+function formatSourceDate(value?: string | null): string {
+  if (!value) return "дата не указана";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function formatForecastDate(value: string): string {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return value;
+  const [, year, month, day] = match;
+  return new Date(Number(year), Number(month) - 1, Number(day), 12).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
 }
 
 export default function InfoTicker() {
@@ -70,58 +172,86 @@ export default function InfoTicker() {
   const [weatherLoading, setWeatherLoading] = useState(true);
   const [ratesLoading, setRatesLoading] = useState(true);
   const [metalsLoading, setMetalsLoading] = useState(true);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsMinimized, setDetailsMinimized] = useState(false);
+  const [detailTab, setDetailTab] = useState<DetailTab>("weather");
+  const tickerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [dropdownPos, setDropdownPos] = useState<{top:number;right:number}|null>(null);
 
-  // Cycle phases every 10 seconds (desktop only; mobile stays on weather)
+  // The ticker pauses while its expanded details window is open.
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 768px)");
     const isMobile = () => mq.matches;
     if (isMobile()) setPhase(0);
+    if (detailsOpen) return;
     const t = setInterval(() => {
-      if (!isMobile()) {
-        setPhase(p => (p + 1) % 3);
-      } else {
-        setPhase(0);
-      }
+      if (!isMobile()) setPhase((p) => (p + 1) % 3);
+      else setPhase(0);
     }, 10000);
     const onResize = () => { if (isMobile()) setPhase(0); };
     mq.addEventListener("change", onResize);
     return () => { clearInterval(t); mq.removeEventListener("change", onResize); };
-  }, []);
+  }, [detailsOpen]);
 
   // Save city
   useEffect(() => {
     localStorage.setItem("ftctv_ticker_city", city);
   }, [city]);
 
-  // Fetch all ticker data from internal API
+  // Rates/metals use the site API. Weather also has a browser-side Open-Meteo fallback,
+  // so the forecast keeps working if the API server is offline or still on an older build.
   useEffect(() => {
     setWeatherLoading(true);
     setRatesLoading(true);
     setMetalsLoading(true);
     const ctrl = new AbortController();
-    fetch(`/api/ticker?city=${encodeURIComponent(city)}`, { signal: ctrl.signal })
-      .then(r => r.json())
-      .then(data => {
-        if (data.weather) setWeather(data.weather);
-        else setWeather(null);
-        if (data.rates) setRates(data.rates);
-        else setRates(null);
-        if (data.metals) setMetals(data.metals);
-        else setMetals(null);
+    let apiHasForecast = false;
+    let browserWeather: WeatherData | null = null;
+
+    const browserWeatherTask = fetchBrowserWeather(city, ctrl.signal).then((result) => {
+      browserWeather = result;
+      if (!apiHasForecast && !ctrl.signal.aborted) setWeather(result);
+      if (!ctrl.signal.aborted) setWeatherLoading(false);
+      return result;
+    }).catch(() => {
+      if (!ctrl.signal.aborted) setWeatherLoading(false);
+      return null;
+    });
+
+    const tickerTask = fetch(`/api/ticker?city=${encodeURIComponent(city)}`, { signal: ctrl.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Ticker API returned ${response.status}`);
+        return response.json();
+      })
+      .then((data) => {
+        if (ctrl.signal.aborted) return;
+        setRates(data.rates || null);
+        setMetals(data.metals || null);
+        const apiWeather: WeatherData | null = data.weather || null;
+        if (apiWeather?.forecast?.length) {
+          apiHasForecast = true;
+          setWeather(apiWeather);
+        } else if (!browserWeather && apiWeather) {
+          setWeather(apiWeather);
+        }
       })
       .catch(() => {
-        setWeather(null);
+        if (ctrl.signal.aborted) return;
         setRates(null);
         setMetals(null);
       })
       .finally(() => {
-        setWeatherLoading(false);
-        setRatesLoading(false);
-        setMetalsLoading(false);
+        if (!ctrl.signal.aborted) {
+          setRatesLoading(false);
+          setMetalsLoading(false);
+        }
       });
+
+    void Promise.all([browserWeatherTask, tickerTask]).then(() => {
+      if (!ctrl.signal.aborted && !apiHasForecast && !browserWeather) setWeather(null);
+    });
     return () => ctrl.abort();
   }, [city]);
 
@@ -136,6 +266,13 @@ export default function InfoTicker() {
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
+
+  useEffect(() => {
+    if (!detailsOpen) return;
+    const handler = (event: KeyboardEvent) => { if (event.key === "Escape") setDetailsOpen(false); };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [detailsOpen]);
 
   const filtered = useMemo(() => {
     if (!citySearch.trim()) return CITIES;
@@ -155,14 +292,33 @@ export default function InfoTicker() {
     return "opacity-0 -translate-y-8 pointer-events-none";
   };
 
+  const showDetails = (tab: DetailTab) => {
+    setDetailTab(tab);
+    setDetailsMinimized(false);
+    setDetailsOpen(true);
+  };
+
+  const toggleDetails = (tab: DetailTab) => {
+    if (detailsOpen && !detailsMinimized && detailTab === tab) {
+      setDetailsOpen(false);
+      return;
+    }
+    showDetails(tab);
+  };
+
   return (
-    <div className="w-full bg-secondary/40 dark:bg-white/[0.03] border-b border-border/60">
+    <div ref={tickerRef} className="relative z-40 w-full bg-secondary/40 dark:bg-white/[0.03] border-b border-border/60">
       <div className="container mx-auto px-4 h-10 flex items-center justify-between gap-4">
         {/* Animated content */}
         <div className="flex-1 min-w-0 relative h-full flex items-center overflow-hidden">
           {/* Weather */}
-          <div
-            className={`flex items-center gap-2.5 absolute inset-y-0 items-center transition-all duration-500 ease-in-out ${phaseClass(0)}`}
+          <button
+            type="button"
+            aria-label={`Открыть подробную погоду для города ${city}`}
+            aria-expanded={detailsOpen && detailTab === "weather" && !detailsMinimized}
+            tabIndex={phase === 0 ? 0 : -1}
+            onClick={() => toggleDetails("weather")}
+            className={`flex items-center gap-2.5 absolute inset-y-0 items-center text-left transition-all duration-500 ease-in-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${phaseClass(0)}`}
           >
             {weatherLoading ? (
               <span className="text-xs text-muted-foreground animate-pulse">Загрузка погоды...</span>
@@ -185,11 +341,16 @@ export default function InfoTicker() {
             ) : (
               <span className="text-xs text-muted-foreground">Погода недоступна</span>
             )}
-          </div>
+          </button>
 
           {/* Rates */}
-          <div
-            className={`flex items-center gap-3 md:gap-4 absolute inset-y-0 items-center transition-all duration-500 ease-in-out ${phaseClass(1)}`}
+          <button
+            type="button"
+            aria-label="Открыть подробные курсы валют"
+            aria-expanded={detailsOpen && detailTab === "rates" && !detailsMinimized}
+            tabIndex={phase === 1 ? 0 : -1}
+            onClick={() => toggleDetails("rates")}
+            className={`flex items-center gap-3 md:gap-4 absolute inset-y-0 items-center text-left transition-all duration-500 ease-in-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${phaseClass(1)}`}
           >
             {ratesLoading ? (
               <span className="text-xs text-muted-foreground animate-pulse">Загрузка курсов...</span>
@@ -210,11 +371,16 @@ export default function InfoTicker() {
             ) : (
               <span className="text-xs text-muted-foreground">Курсы недоступны</span>
             )}
-          </div>
+          </button>
 
           {/* Metals */}
-          <div
-            className={`flex items-center gap-3 md:gap-4 absolute inset-y-0 items-center transition-all duration-500 ease-in-out ${phaseClass(2)}`}
+          <button
+            type="button"
+            aria-label="Открыть подробную сводку по металлам"
+            aria-expanded={detailsOpen && detailTab === "metals" && !detailsMinimized}
+            tabIndex={phase === 2 ? 0 : -1}
+            onClick={() => toggleDetails("metals")}
+            className={`flex items-center gap-3 md:gap-4 absolute inset-y-0 items-center text-left transition-all duration-500 ease-in-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${phaseClass(2)}`}
           >
             {metalsLoading ? (
               <span className="text-xs text-muted-foreground animate-pulse">Загрузка металлов...</span>
@@ -232,7 +398,7 @@ export default function InfoTicker() {
             ) : (
               <span className="text-xs text-muted-foreground">Металлы недоступны</span>
             )}
-          </div>
+          </button>
         </div>
 
         {/* City selector */}
@@ -291,6 +457,125 @@ export default function InfoTicker() {
           )}
         </div>
       </div>
+
+      {detailsOpen && (
+        <div className="absolute inset-x-0 top-full z-[80] px-2 sm:px-4">
+          <div className="container mx-auto">
+            <section aria-label="Подробная сводка" className="overflow-hidden rounded-b-2xl border border-t-0 border-border bg-background/95 shadow-2xl backdrop-blur-xl">
+              {detailsMinimized ? (
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <button type="button" onClick={() => setDetailsMinimized(false)} className="flex min-w-0 items-center gap-2 text-sm font-semibold hover:text-primary">
+                    <ChevronDown className="h-4 w-4 shrink-0" /> Развернуть сводку · {detailTab === "weather" ? `Погода, ${city}` : detailTab === "rates" ? "Курсы валют" : "Драгоценные металлы"}
+                  </button>
+                  <button type="button" onClick={() => setDetailsOpen(false)} aria-label="Закрыть сводку" className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"><X className="h-4 w-4" /></button>
+                </div>
+              ) : (
+                <>
+                  <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-6">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        {detailTab === "weather" ? <CloudSun className="h-5 w-5" /> : detailTab === "rates" ? <TrendingUp className="h-5 w-5" /> : <TrendingUp className="h-5 w-5" />}
+                      </div>
+                      <div>
+                        <h2 className="text-sm font-bold sm:text-base">Подробная сводка</h2>
+                        <p className="text-xs text-muted-foreground">{detailTab === "weather" ? `Погода · ${city}` : detailTab === "rates" ? "Официальные курсы валют · ЦБ РФ" : "Драгоценные металлы · ЦБ РФ"}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={() => setDetailsMinimized(true)} aria-label="Свернуть сводку" title="Свернуть" className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"><ChevronUp className="h-4 w-4" /></button>
+                      <button type="button" onClick={() => setDetailsOpen(false)} aria-label="Закрыть сводку" title="Закрыть" className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"><X className="h-4 w-4" /></button>
+                    </div>
+                  </header>
+
+                  <nav aria-label="Разделы сводки" className="flex gap-1 overflow-x-auto border-b border-border/70 px-3 py-2 sm:px-5">
+                    {(["weather", "rates", "metals"] as DetailTab[]).map((tab) => (
+                      <button key={tab} type="button" onClick={() => setDetailTab(tab)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors sm:px-4 ${detailTab === tab ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}>
+                        {tab === "weather" ? "Погода" : tab === "rates" ? "Валюты" : "Металлы"}
+                      </button>
+                    ))}
+                  </nav>
+
+                  <div className="max-h-[min(68vh,620px)] overflow-y-auto p-4 sm:p-6">
+                    {detailTab === "weather" && (
+                      <div>
+                        {weather && <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl bg-secondary/50 p-3 text-sm">
+                          <span className="flex items-center gap-2 font-semibold"><WeatherIcon code={weather.weatherCode} className="h-5 w-5 text-primary" /> Сейчас: {weather.temp}°C</span>
+                          <span className="text-muted-foreground">Ощущается как {weather.feelsLike}°C</span>
+                          <span className="flex items-center gap-1.5 text-muted-foreground"><Wind className="h-4 w-4" /> {weather.windSpeed} км/ч</span>
+                          <span className="flex items-center gap-1.5 text-muted-foreground"><Droplets className="h-4 w-4" /> {weather.humidity}%</span>
+                        </div>}
+                        {weatherLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Загружаем прогноз…</p> : weather?.forecast?.length ? (
+                          <div className="grid gap-3 md:grid-cols-3">
+                            {weather.forecast.slice(0, 3).map((day, index) => (
+                              <article key={`${day.date}-${index}`} className="rounded-xl border border-border bg-card p-4">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div><h3 className="font-bold">{["Сегодня", "Завтра", "Послезавтра"][index]}</h3><p className="mt-0.5 text-xs text-muted-foreground">{formatForecastDate(day.date)}</p></div>
+                                  <WeatherIcon code={day.weatherCode} className="h-6 w-6 text-primary" />
+                                </div>
+                                <p className="mt-3 min-h-5 text-sm capitalize text-muted-foreground">{day.description || "Прогноз"}</p>
+                                <div className="mt-1 flex items-baseline gap-2"><span className="text-2xl font-bold">{day.maxTemp}°</span><span className="text-sm text-muted-foreground">мин. {day.minTemp}°C</span></div>
+                                <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border pt-3 text-[11px]">
+                                  <span className="flex items-center gap-1 text-muted-foreground"><Droplets className="h-3.5 w-3.5 text-sky-500" /> {day.rainChance ?? 0}%</span>
+                                  <span className="flex items-center gap-1 text-muted-foreground"><Wind className="h-3.5 w-3.5" /> {day.windSpeed}</span>
+                                  <span className="text-right text-muted-foreground">Влажн. {day.humidity}%</span>
+                                </div>
+                                {(day.sunrise || day.sunset) && <p className="mt-3 text-[10px] text-muted-foreground">{day.sunrise ? `Восход ${day.sunrise}` : ""}{day.sunrise && day.sunset ? " · " : ""}{day.sunset ? `Закат ${day.sunset}` : ""}</p>}
+                              </article>
+                            ))}
+                          </div>
+                        ) : <p className="py-8 text-center text-sm text-muted-foreground">Прогноз для этого города сейчас недоступен.</p>}
+                      </div>
+                    )}
+
+                    {detailTab === "rates" && (
+                      <div>
+                        {ratesLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Загружаем курсы…</p> : rates?.length ? (
+                          <>
+                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                              {rates.map((item) => {
+                                const diff = item.value - item.prev;
+                                const positive = diff >= 0;
+                                return <article key={item.code} className="rounded-xl border border-border bg-card p-4">
+                                  <div className="flex items-center justify-between"><h3 className="font-bold">{item.code}</h3><span className={`flex items-center text-xs font-semibold ${positive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>{positive ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}{Math.abs(diff).toFixed(4)}</span></div>
+                                  <p className="mt-3 text-2xl font-bold">{item.value.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ₽</p>
+                                  <p className="mt-1 text-xs text-muted-foreground">за 1 единицу · было {item.prev.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ₽</p>
+                                </article>;
+                              })}
+                            </div>
+                            <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />Дата курса: {formatSourceDate(rates[0]?.date)} · сравнение с предыдущей публикацией</p>
+                          </>
+                        ) : <p className="py-8 text-center text-sm text-muted-foreground">Курсы валют сейчас недоступны.</p>}
+                      </div>
+                    )}
+
+                    {detailTab === "metals" && (
+                      <div>
+                        {metalsLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Загружаем котировки…</p> : metals?.length ? (
+                          <>
+                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                              {metals.map((metal) => {
+                                const diff = metal.previousPriceRub == null ? null : metal.priceRub - metal.previousPriceRub;
+                                return <article key={metal.symbol} className="rounded-xl border border-border bg-card p-4">
+                                  <div className="flex items-center justify-between"><h3 className="font-bold">{metal.name}</h3><span className="rounded-md bg-secondary px-2 py-1 text-xs font-bold">{metal.symbol}</span></div>
+                                  <p className="mt-3 text-2xl font-bold">{metal.priceRub.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽</p>
+                                  <p className="mt-1 text-xs text-muted-foreground">за грамм</p>
+                                  {diff !== null && <p className={`mt-3 flex items-center gap-1 text-xs font-semibold ${diff >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>{diff >= 0 ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}{Math.abs(diff).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽ к предыдущей публикации</p>}
+                                </article>;
+                              })}
+                            </div>
+                            <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><CalendarDays className="h-3.5 w-3.5" />Данные на {formatSourceDate(metals[0]?.date)} · сравнение с предыдущей публикацией</p>
+                          </>
+                        ) : <p className="py-8 text-center text-sm text-muted-foreground">Данные по металлам сейчас недоступны.</p>}
+                      </div>
+                    )}
+                  </div>
+                  <footer className="border-t border-border/70 px-4 py-2 text-[10px] leading-5 text-muted-foreground sm:px-6">Погода: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">Open-Meteo</a>. Валюты и металлы — справочные данные ЦБ РФ; в выходные и праздники показывается последняя доступная публикация.</footer>
+                </>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
