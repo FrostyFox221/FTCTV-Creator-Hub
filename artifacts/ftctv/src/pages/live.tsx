@@ -4,11 +4,34 @@ import { Radio, Calendar, MessageCircle, ChevronRight, Play, Star, Clock, Loader
 import { Link } from "wouter";
 import { formatDate } from "@/lib/format";
 
+const SCHEDULE_TIME_ZONE = "Asia/Vladivostok";
+const WEEKDAYS_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+
+function getBroadcastNow() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: SCHEDULE_TIME_ZONE,
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "00";
+  const date = `${part("year")}-${part("month")}-${part("day")}`;
+  return { date, minute: Number(part("hour")) * 60 + Number(part("minute")),
+    stamp: Math.floor(Date.parse(`${date}T00:00:00Z`) / 60000) + Number(part("hour")) * 60 + Number(part("minute")) };
+}
+
+function shiftDate(date: string, offset: number) {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + offset);
+  return value.toISOString().slice(0, 10);
+}
+
 export default function Live() {
   const { data: livestream, isLoading } = useGetLivestream({ query: { queryKey: ["livestream"] } });
   const { data: postsData } = useGetPosts({ limit: 3 }, { query: { queryKey: ["posts", 1, null] } });
   const { data: scheduleItems, isLoading: scheduleLoading } = useGetSchedule({ query: { queryKey: ["schedule"] } });
   const [playerLoading, setPlayerLoading] = useState(true);
+  const [scheduleClock, setScheduleClock] = useState(() => Date.now());
+  useEffect(() => { const timer = window.setInterval(() => setScheduleClock(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
   const [selectedRegion, setSelectedRegion] = useState<"farEast" | "moscow">(() => {
     if (typeof window === "undefined") return "farEast";
     return window.localStorage.getItem("ftctv-live-region") === "moscow" ? "moscow" : "farEast";
@@ -101,6 +124,84 @@ export default function Live() {
       <div className="w-full h-full flex items-center justify-center bg-zinc-900 text-white">
         <p className="text-muted-foreground uppercase font-bold tracking-wider">Неподдерживаемый формат трансляции</p>
       </div>
+    );
+  };
+
+  // Build schedule occurrences in the broadcast timezone; date-specific entries replace weekly templates for that date.
+  const broadcastNow = getBroadcastNow();
+  void scheduleClock;
+  const occurrences: Array<{ item: NonNullable<typeof scheduleItems>[number]; stamp: number }> = [];
+  for (let offset = -1; offset <= 8; offset++) {
+    const date = shiftDate(broadcastNow.date, offset);
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    const dated = (scheduleItems ?? []).filter((item) => item.scheduleDate === date);
+    const entries = dated.length ? dated : (scheduleItems ?? []).filter((item) => !item.scheduleDate && item.dayOfWeek === (weekday + 6) % 7);
+    for (const item of entries) {
+      const [hour, minute] = item.timeSlot.split(":").map(Number);
+      if (Number.isFinite(hour) && Number.isFinite(minute)) {
+        occurrences.push({ item, stamp: Math.floor(Date.parse(`${date}T00:00:00Z`) / 60000) + hour * 60 + minute });
+      }
+    }
+  }
+  occurrences.sort((a, b) => a.stamp - b.stamp);
+  const activeOccurrenceIndex = occurrences.findIndex((occurrence, index) =>
+    occurrence.stamp <= broadcastNow.stamp && broadcastNow.stamp < (occurrences[index + 1]?.stamp ?? occurrence.stamp + 60));
+  const currentOccurrence = activeOccurrenceIndex >= 0 ? occurrences[activeOccurrenceIndex] : undefined;
+  const currentEnd = currentOccurrence ? occurrences[activeOccurrenceIndex + 1]?.stamp ?? currentOccurrence.stamp + 60 : undefined;
+  const carouselItems = currentOccurrence
+    ? occurrences.slice(activeOccurrenceIndex, activeOccurrenceIndex + 5)
+    : occurrences.filter((occurrence) => occurrence.stamp > broadcastNow.stamp).slice(0, 5);
+  const progress = currentOccurrence && currentEnd
+    ? Math.min(100, Math.max(0, ((broadcastNow.stamp - currentOccurrence.stamp) / (currentEnd - currentOccurrence.stamp)) * 100)) : 0;
+
+  const renderLiveScheduleCarousel = () => {
+    if (scheduleLoading) return <div className="mb-8 h-48 rounded-2xl bg-muted animate-pulse" />;
+    if (!carouselItems.length) return null;
+    return (
+      <section className="mb-8 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5" aria-label="Программа передач">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Radio className="h-4 w-4" /></span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Прямой эфир</p>
+              <h2 className="truncate text-base font-black leading-tight sm:text-lg">Сейчас и далее</h2>
+            </div>
+          </div>
+          <Link href="/media/schedule" className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary/5 sm:text-sm">Полная сетка <ChevronRight className="h-4 w-4" /></Link>
+        </div>
+        <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:-mx-5 sm:gap-4 sm:px-5" aria-label="Листайте по горизонтали, чтобы увидеть следующие передачи">
+          {carouselItems.map((occurrence, index) => {
+            const item = occurrence.item;
+            const isCurrent = !!currentOccurrence && occurrence.stamp === currentOccurrence.stamp;
+            const date = new Date(occurrence.stamp * 60000);
+            const endStamp = occurrences.find((candidate) => candidate.stamp > occurrence.stamp)?.stamp ?? occurrence.stamp + 60;
+            const startTime = `${String(Math.floor(occurrence.stamp % 1440 / 60)).padStart(2, "0")}:${String(occurrence.stamp % 60).padStart(2, "0")}`;
+            const endTime = `${String(Math.floor(endStamp % 1440 / 60)).padStart(2, "0")}:${String(endStamp % 60).padStart(2, "0")}`;
+            const label = isCurrent ? "В эфире" : index === (currentOccurrence ? 1 : 0) ? "Следующая" : WEEKDAYS_SHORT[date.getUTCDay()];
+            const content = (
+              <>
+                <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-muted">
+                  {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" /> : <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary/10 via-muted to-muted-foreground/10"><Radio className="h-9 w-9 text-primary/50" /></div>}
+                  <span className={`absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wide shadow-sm ${isCurrent ? "bg-primary text-primary-foreground" : "bg-background/95 text-foreground"}`}>
+                    {isCurrent && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />}{label}
+                  </span>
+                </div>
+                <div className="pt-3">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className={`text-xs font-extrabold tabular-nums ${isCurrent ? "text-primary" : "text-muted-foreground"}`}>{startTime}–{endTime}</span>
+                    {!isCurrent && <span className="truncate text-[10px] font-medium text-muted-foreground">{date.toLocaleDateString("ru-RU", { timeZone: "UTC", day: "numeric", month: "short" })}</span>}
+                  </div>
+                  <h3 className="line-clamp-2 min-h-10 text-sm font-bold leading-5 text-foreground sm:text-[15px]">{item.title}</h3>
+                  {item.genre && <p className="mt-1 truncate text-xs text-muted-foreground">{item.genre}</p>}
+                  {isCurrent && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${progress}%` }} /></div>}
+                </div>
+              </>
+            );
+            const cardClass = `group block w-[min(82vw,340px)] shrink-0 snap-start rounded-xl border p-2.5 transition-all hover:shadow-md sm:w-[320px] md:w-[340px] ${isCurrent ? "border-primary/35 bg-primary/[0.025]" : "border-border bg-background"}`;
+            return item.programId && item.programPublished ? <Link key={`${occurrence.stamp}-${item.id}`} href={`/programs/${item.programId}`} className={cardClass}>{content}</Link> : <article key={`${occurrence.stamp}-${item.id}`} className={cardClass}>{content}</article>;
+          })}
+        </div>
+      </section>
     );
   };
 
@@ -227,6 +328,8 @@ export default function Live() {
             {renderPlayer()}
           </div>
 
+          {renderLiveScheduleCarousel()}
+
           <div className="bg-card border rounded-2xl p-6 md:p-8 shadow-sm">
             <h2 className="text-2xl md:text-3xl font-black leading-tight mb-4 text-foreground">
               {livestream.title}
@@ -238,7 +341,6 @@ export default function Live() {
             )}
           </div>
 
-          {renderSchedulePanel()}
         </div>
       ) : (
         <div className="container mx-auto px-4 pb-16 max-w-5xl">
