@@ -8,7 +8,6 @@ import Maintenance from "./maintenance";
 import ComingSoon, { shouldShowComingSoon } from "./coming-soon";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useUserAuth } from "@/hooks/use-user-auth";
-import { SavePageButton } from "@/components/save-page-button";
 import { motion, useReducedMotion } from "framer-motion";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -505,7 +504,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
-      <SavePageButton cookieBannerVisible={!cookieConsent} />
     </div>
   );
 }

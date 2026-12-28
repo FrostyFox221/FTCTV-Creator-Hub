@@ -4,6 +4,8 @@ import { ChevronLeft, User, Calendar } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import DOMPurify from "dompurify";
 import MaterialFeedback from "@/components/material-feedback";
+import MediaVideoPlayer, { getMediaVideoQualities } from "@/components/media-video-player";
+import { SavePageButton } from "@/components/save-page-button";
 
 export default function MediaArticleDetail() {
   const { id } = useParams<{ id: string }>();
@@ -37,11 +39,14 @@ export default function MediaArticleDetail() {
 
   return (
     <div className="container mx-auto px-4 py-10 max-w-3xl">
-      <div className="flex items-center gap-3 mb-8">
-        <Link href="/media/articles" className="text-muted-foreground hover:text-foreground transition-colors">
-          <ChevronLeft className="w-5 h-5" />
-        </Link>
-        <p className="text-xs font-bold uppercase tracking-widest text-primary">Статьи</p>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link href="/media/articles" className="text-muted-foreground hover:text-foreground transition-colors">
+            <ChevronLeft className="w-5 h-5" />
+          </Link>
+          <p className="text-xs font-bold uppercase tracking-widest text-primary">Статьи</p>
+        </div>
+        <SavePageButton />
       </div>
 
       <h1 className="text-3xl font-black uppercase tracking-wide leading-tight mb-4">{article.title}</h1>
@@ -59,10 +64,10 @@ export default function MediaArticleDetail() {
 
       {article.mediaUrl && (
         (/\.(mp4|webm)/i.test(article.mediaUrl) || /type=video/i.test(article.mediaUrl)) ? (
-          <video
+          <MediaVideoPlayer
             src={article.mediaUrl}
-            controls
-            className="w-full rounded-lg mb-8 bg-black"
+            qualities={getMediaVideoQualities(article)}
+            className="mb-8 rounded-xl shadow-lg"
           />
         ) : (
           <img

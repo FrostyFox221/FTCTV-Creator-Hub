@@ -2,6 +2,8 @@ import { useParams, Link } from "wouter";
 import { ArrowLeft } from "lucide-react";
 import { useGetVideo } from "@workspace/api-client-react";
 import MaterialFeedback from "@/components/material-feedback";
+import MediaVideoPlayer, { getMediaVideoQualities } from "@/components/media-video-player";
+import { SavePageButton } from "@/components/save-page-button";
 
 export default function VideoDetail() {
   const { id } = useParams<{ id: string }>();
@@ -28,20 +30,20 @@ export default function VideoDetail() {
 
       {video && (
         <>
-          <div className="mb-6">
-            <h1 className="text-3xl font-black uppercase tracking-wide mb-2">{video.title}</h1>
-            {video.duration && <p className="text-sm text-muted-foreground">Длительность: {video.duration}</p>}
+          <div className="mb-6 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-3xl font-black uppercase tracking-wide mb-2">{video.title}</h1>
+              {video.duration && <p className="text-sm text-muted-foreground">Длительность: {video.duration}</p>}
+            </div>
+            <SavePageButton className="mt-1" />
           </div>
 
-          <div className="rounded-2xl overflow-hidden border border-purple-500/30 bg-black mb-6">
-            <video
-              src={video.videoUrl}
-              poster={video.thumbnailUrl || undefined}
-              controls
-              preload="metadata"
-              className="w-full aspect-video"
-            />
-          </div>
+          <MediaVideoPlayer
+            src={video.videoUrl}
+            poster={video.thumbnailUrl || undefined}
+            qualities={getMediaVideoQualities(video)}
+            className="mb-6 border border-border/30 shadow-xl"
+          />
 
           {video.description && (
             <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-purple-600/10 to-purple-900/5 p-6">

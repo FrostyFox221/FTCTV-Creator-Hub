@@ -2,6 +2,8 @@ import { useParams, Link } from "wouter";
 import { ArrowLeft, Play, ListVideo } from "lucide-react";
 import { useGetVideoPlaylist } from "@workspace/api-client-react";
 import { useState } from "react";
+import MediaVideoPlayer, { getMediaVideoQualities } from "@/components/media-video-player";
+import { SavePageButton } from "@/components/save-page-button";
 
 export default function VideoPlaylistPage() {
   const { id } = useParams<{ id: string }>();
@@ -31,10 +33,13 @@ export default function VideoPlaylistPage() {
 
       {playlist && (
         <>
-          <div className="mb-6">
-            <p className="text-xs font-bold uppercase tracking-widest text-primary mb-2">Плейлист</p>
-            <h1 className="text-3xl font-black uppercase tracking-wide mb-2">{playlist.name}</h1>
-            {playlist.description && <p className="text-muted-foreground text-sm">{playlist.description}</p>}
+          <div className="mb-6 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-widest text-primary mb-2">Плейлист</p>
+              <h1 className="text-3xl font-black uppercase tracking-wide mb-2">{playlist.name}</h1>
+              {playlist.description && <p className="text-muted-foreground text-sm">{playlist.description}</p>}
+            </div>
+            <SavePageButton className="mt-1" />
           </div>
 
           {(playlist.videos?.length ?? 0) === 0 ? (
@@ -47,17 +52,14 @@ export default function VideoPlaylistPage() {
               {/* Player */}
               <div>
                 {activeVideo && (
-                  <div className="rounded-2xl overflow-hidden border border-indigo-500/30 bg-black mb-3">
-                    <video
-                      key={activeVideo.id}
-                      src={activeVideo.videoUrl}
-                      poster={activeVideo.thumbnailUrl || undefined}
-                      controls
-                      autoPlay
-                      preload="metadata"
-                      className="w-full aspect-video"
-                    />
-                  </div>
+                  <MediaVideoPlayer
+                    key={activeVideo.id}
+                    src={activeVideo.videoUrl}
+                    poster={activeVideo.thumbnailUrl || undefined}
+                    qualities={getMediaVideoQualities(activeVideo)}
+                    autoPlay
+                    className="mb-3 border border-border/30 shadow-xl"
+                  />
                 )}
                 {activeVideo && (
                   <div>

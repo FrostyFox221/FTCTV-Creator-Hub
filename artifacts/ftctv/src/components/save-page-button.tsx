@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { useLocation } from "wouter";
 import { useUserAuth } from "@/hooks/use-user-auth";
@@ -6,39 +6,52 @@ import { useToast } from "@/hooks/use-toast";
 
 const ACCOUNT_ONLY_PATHS = ["/profile", "/login", "/register", "/admin"];
 
-export function SavePageButton({ cookieBannerVisible = false }: { cookieBannerVisible?: boolean }) {
+export function SavePageButton({ className = "" }: { className?: string }) {
   const [location, navigate] = useLocation();
   const { session } = useUserAuth();
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  if (cookieBannerVisible || !session || ACCOUNT_ONLY_PATHS.some((path) => location === path || location.startsWith(`${path}/`))) {
-    return null;
-  }
+  useEffect(() => {
+    setSaved(false);
+    setSaving(false);
+  }, [location, session?.token]);
+
+  if (!session || ACCOUNT_ONLY_PATHS.some((path) => location === path || location.startsWith(`${path}/`))) return null;
 
   const handleSave = async () => {
     if (saving || saved) return;
     setSaving(true);
     try {
-      const heading = document.querySelector("main h1")?.textContent?.trim();
-      const title = heading || document.title || "Материал FTCTV";
+      const title = document.querySelector("main h1")?.textContent?.trim() || document.title || "Материал FTCTV";
       const url = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       const response = await fetch("/api/account/saved", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.token}`,
-        },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
         body: JSON.stringify({ title, url }),
       });
-      const data = await response.json().catch(() => ({}));
+      const raw = await response.text();
+      const contentType = response.headers.get("content-type") || "";
+      let data: { message?: string; alreadySaved?: boolean } = {};
+      if (contentType.includes("application/json")) {
+        try { data = JSON.parse(raw); } catch { throw new Error("Сервер вернул повреждённый JSON."); }
+      } else if (response.ok) {
+        throw new Error("Сервер вернул не JSON. Проверьте, что CDN пропускает POST к /api/account/saved.");
+      }
+
       if (response.status === 401) {
         toast({ title: "Сессия завершилась", description: "Войдите в аккаунт снова, чтобы сохранять материалы." });
         navigate("/login");
         return;
       }
-      if (!response.ok) throw new Error(data.message || "Не удалось сохранить страницу.");
+      if (!response.ok) {
+        if ((response.status === 403 || response.status === 405) && !contentType.includes("application/json")) {
+          throw new Error(`Запрос сохранения отклонён (HTTP ${response.status}). Проверьте правило CDN для POST /api/account/saved.`);
+        }
+        throw new Error(data.message || `Не удалось сохранить страницу (HTTP ${response.status}).`);
+      }
+
       setSaved(true);
       toast({ title: data.alreadySaved ? "Уже в сохранённом" : "Добавлено в сохранённое" });
     } catch (error) {
@@ -57,12 +70,12 @@ export function SavePageButton({ cookieBannerVisible = false }: { cookieBannerVi
       type="button"
       onClick={handleSave}
       disabled={saving || saved}
-      className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/20 bg-card/95 px-4 py-3 text-sm font-bold text-foreground shadow-xl backdrop-blur transition hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary disabled:cursor-default disabled:opacity-80 sm:right-6 sm:bottom-24"
+      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-transparent text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted hover:text-primary disabled:cursor-default disabled:opacity-70 ${className}`}
       aria-label={saved ? "Страница сохранена" : "Сохранить эту страницу"}
-      title={saved ? "Сохранено в личном кабинете" : "Сохранить эту страницу в личном кабинете"}
+      title={saving ? "Сохраняю…" : saved ? "Сохранено в личном кабинете" : "Сохранить в личный кабинет"}
     >
-      {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
-      <span>{saving ? "Сохраняю…" : saved ? "Сохранено" : "Сохранить"}</span>
+      {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className={`h-4 w-4 ${saving ? "animate-pulse" : ""}`} />}
+      <span className="sr-only">{saved ? "Сохранено" : saving ? "Сохраняю" : "Сохранить"}</span>
     </button>
   );
 }

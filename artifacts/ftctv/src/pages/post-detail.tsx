@@ -4,6 +4,8 @@ import { ArrowLeft, Clock, Share2 } from "lucide-react";
 import { formatDate, renderMarkdownBold } from "@/lib/format";
 import { getImageUrl } from "@/lib/image-url";
 import MaterialFeedback from "@/components/material-feedback";
+import MediaVideoPlayer, { getMediaVideoQualities } from "@/components/media-video-player";
+import { SavePageButton } from "@/components/save-page-button";
 
 export default function PostDetail() {
   const params = useParams();
@@ -72,17 +74,20 @@ export default function PostDetail() {
               </span>
             )}
           </div>
-          <button 
-            className="flex items-center gap-1.5 text-sm font-bold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-wider"
-            onClick={() => {
-              if (navigator.share) {
-                navigator.share({ title: post.title, url: window.location.href });
-              }
-            }}
-          >
-            <Share2 className="w-4 h-4" />
-            <span className="hidden sm:inline">Поделиться</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <SavePageButton />
+            <button
+              className="flex items-center gap-1.5 text-sm font-bold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-wider"
+              onClick={() => {
+                if (navigator.share) {
+                  navigator.share({ title: post.title, url: window.location.href });
+                }
+              }}
+            >
+              <Share2 className="w-4 h-4" />
+              <span className="hidden sm:inline">Поделиться</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -92,10 +97,11 @@ export default function PostDetail() {
             <iframe 
               src={`https://www.youtube.com/embed/${post.videoUrl.split(/v=|youtu\.be\//)[1]?.split('&')[0]}`}
               className="w-full h-full absolute inset-0"
+              allow="autoplay; encrypted-media; picture-in-picture"
               allowFullScreen
             />
           ) : (
-            <video src={post.videoUrl} controls preload="metadata" className="w-full h-full object-contain" />
+            <MediaVideoPlayer src={post.videoUrl} qualities={getMediaVideoQualities(post)} className="h-full w-full rounded-none" />
           )}
         </div>
       )}

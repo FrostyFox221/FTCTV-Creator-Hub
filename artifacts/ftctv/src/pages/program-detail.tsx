@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
 import { CalendarDays, ChevronLeft, ExternalLink, Film, Users } from "lucide-react";
+import { SavePageButton } from "@/components/save-page-button";
 
 type ProgramDetailsData = {
   id: number;
@@ -55,9 +56,12 @@ export default function ProgramDetail() {
           {program.posterUrl ? <img src={program.posterUrl} alt={program.title} className="absolute inset-0 -z-20 h-full w-full object-cover object-center" /> : <div className="absolute inset-0 -z-20 grid place-items-center bg-gradient-to-br from-[#353130] via-[#49356b] to-[#282524]"><Film className="h-24 w-24 text-[#98FF98]/45" /></div>}
           <div aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: "linear-gradient(180deg, rgba(40,37,36,.10) 0%, rgba(40,37,36,.16) 30%, rgba(40,37,36,.72) 66%, #282524 100%)" }} />
           {program.ageRating && <span className="absolute right-5 top-5 rounded-lg bg-[#98FF98] px-3 py-1.5 text-sm font-black text-[#282524] sm:right-8 sm:top-8">{program.ageRating}</span>}
-          <div className="absolute inset-x-0 bottom-0 px-6 pb-8 sm:px-10 sm:pb-10 lg:px-14 lg:pb-12">
-            <h1 className="max-w-4xl text-3xl font-black leading-tight tracking-tight text-white drop-shadow-lg sm:text-4xl lg:text-6xl">{program.title}</h1>
-            {program.genre && <p className="mt-3 text-sm font-semibold text-white/75 sm:text-base">{program.genre}</p>}
+          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-6 pb-8 sm:px-10 sm:pb-10 lg:px-14 lg:pb-12">
+            <div className="min-w-0">
+              <h1 className="max-w-4xl text-3xl font-black leading-tight tracking-tight text-white drop-shadow-lg sm:text-4xl lg:text-6xl">{program.title}</h1>
+              {program.genre && <p className="mt-3 text-sm font-semibold text-white/75 sm:text-base">{program.genre}</p>}
+            </div>
+            <SavePageButton className="border-white/30 bg-black/25 text-white hover:border-white/60 hover:bg-black/50 hover:text-white" />
           </div>
         </section>
         <div className="bg-[#282524] px-5 pb-7 sm:px-10 sm:pb-10 lg:px-14 lg:pb-12">

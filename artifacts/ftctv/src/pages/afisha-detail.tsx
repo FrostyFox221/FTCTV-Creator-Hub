@@ -2,6 +2,7 @@ import { useParams, Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Calendar, MapPin, Ticket, Clock, ExternalLink, AlertCircle } from "lucide-react";
 import MaterialFeedback from "@/components/material-feedback";
+import { SavePageButton } from "@/components/save-page-button";
 
 interface AfishaEventDetail {
   id: number;
@@ -88,8 +89,11 @@ export default function AfishaDetailPage() {
         <p className="text-xs font-bold uppercase tracking-widest text-primary">Афиша</p>
       </div>
 
-      {/* Заголовок */}
-      <h1 className="text-3xl font-black leading-tight mb-6">{event.title}</h1>
+      {/* Заголовок и действие сохранения */}
+      <div className="mb-6 flex items-start justify-between gap-3">
+        <h1 className="text-3xl font-black leading-tight">{event.title}</h1>
+        <SavePageButton className="mt-1" />
+      </div>
 
       {/* Мета-информация */}
       <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground mb-6 pb-6 border-b border-border">
