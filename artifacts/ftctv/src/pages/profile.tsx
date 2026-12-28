@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Camera, User, CalendarDays, MessageSquare, FileText, LogOut, Pen, Shield, Mail, Bookmark, BookmarkX, ExternalLink, Plus, StickyNote, Trash2, X, Check } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_UPLOAD_BYTES } from "@workspace/object-storage-web/limits";
+import { apiFetch } from "@/lib/api-url";
 
 interface UserStats {
   commentsCount: number;
@@ -54,7 +55,7 @@ export default function ProfilePage() {
     if (!isLoggedIn) { navigate("/login"); return; }
 
     // Load profile
-    fetch("/api/profile/me", {
+    apiFetch("/api/profile/me", {
       headers: { Authorization: `Bearer ${session!.token}` },
     })
       .then(r => r.json())
@@ -67,7 +68,7 @@ export default function ProfilePage() {
       .catch(() => {});
 
     // Load stats
-    fetch("/api/profile/me/stats", {
+    apiFetch("/api/profile/me/stats", {
       headers: { Authorization: `Bearer ${session!.token}` },
     })
       .then(r => r.json())
@@ -80,11 +81,11 @@ export default function ProfilePage() {
     let active = true;
     const headers = { Authorization: `Bearer ${session.token}` };
     Promise.all([
-      fetch("/api/account/notes", { headers }).then(async (response) => {
+      apiFetch("/api/account/notes", { headers }).then(async (response) => {
         if (!response.ok) throw new Error("notes");
         return response.json();
       }),
-      fetch("/api/account/saved", { headers }).then(async (response) => {
+      apiFetch("/api/account/saved", { headers }).then(async (response) => {
         if (!response.ok) throw new Error("saved");
         return response.json();
       }),
@@ -101,7 +102,7 @@ export default function ProfilePage() {
     if (!session || !noteContent.trim()) return;
     setSavingNote(true);
     try {
-      const res = await fetch("/api/account/notes", {
+      const res = await apiFetch("/api/account/notes", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
         body: JSON.stringify({ title: noteTitle, content: noteContent }),
@@ -123,7 +124,7 @@ export default function ProfilePage() {
     if (!session || !editNoteContent.trim()) return;
     setSavingNote(true);
     try {
-      const res = await fetch(`/api/account/notes/${id}`, {
+      const res = await apiFetch(`/api/account/notes/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
         body: JSON.stringify({ title: editNoteTitle, content: editNoteContent }),
@@ -143,7 +144,7 @@ export default function ProfilePage() {
   const handleDeleteNote = async (id: number) => {
     if (!session) return;
     try {
-      const res = await fetch(`/api/account/notes/${id}`, {
+      const res = await apiFetch(`/api/account/notes/${id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${session.token}` },
       });
@@ -159,7 +160,7 @@ export default function ProfilePage() {
   const handleRemoveSaved = async (id: number) => {
     if (!session) return;
     try {
-      const res = await fetch(`/api/account/saved/${id}`, {
+      const res = await apiFetch(`/api/account/saved/${id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${session.token}` },
       });
@@ -181,7 +182,7 @@ export default function ProfilePage() {
     }
     setUploading(true);
     try {
-      const res = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, {
+      const res = await apiFetch(`/api/upload?name=${encodeURIComponent(file.name)}`, {
         method: "POST",
         headers: {
           "Content-Type": file.type || "application/octet-stream",
@@ -193,7 +194,7 @@ export default function ProfilePage() {
       if (!res.ok) throw new Error(data.message || "Ошибка загрузки");
       setAvatarUrl(data.url);
       // Immediately persist avatar to server
-      const patchRes = await fetch("/api/profile/me", {
+      const patchRes = await apiFetch("/api/profile/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.token}` },
         body: JSON.stringify({ avatarUrl: data.url }),
@@ -217,7 +218,7 @@ export default function ProfilePage() {
     if (!session) return;
     setLoading(true);
     try {
-      const res = await fetch("/api/profile/me", {
+      const res = await apiFetch("/api/profile/me", {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",

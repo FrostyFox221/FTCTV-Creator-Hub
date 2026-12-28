@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun, Wind, MapPin, ChevronDown, Search, TrendingUp, ChevronUp, X, CalendarDays, Droplets, ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { apiFetch } from "@/lib/api-url";
 
 const CITIES = [
   "Абакан","Анапа","Архангельск","Астана","Астрахань","Алматы","Ашхабад",
@@ -220,7 +221,7 @@ export default function InfoTicker() {
       return null;
     });
 
-    const tickerTask = fetch(`/api/ticker?city=${encodeURIComponent(city)}`, { signal: ctrl.signal })
+    const tickerTask = apiFetch(`/api/ticker?city=${encodeURIComponent(city)}`, { signal: ctrl.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(`Ticker API returned ${response.status}`);
         return response.json();

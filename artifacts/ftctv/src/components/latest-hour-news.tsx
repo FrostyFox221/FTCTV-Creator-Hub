@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Clock, ExternalLink, Tag } from "lucide-react";
+import { apiFetch } from "@/lib/api-url";
 
 interface HourlyNewsItem {
   id: number;
@@ -33,7 +34,6 @@ function timeAgo(dateStr: string): string {
   return `${hrs} ч назад`;
 }
 
-const API_BASE = import.meta.env.VITE_API_URL || "";
 
 export default function LatestHourNews() {
   const [news, setNews] = useState<HourlyNewsItem[]>([]);
@@ -44,7 +44,7 @@ export default function LatestHourNews() {
     let mounted = true;
     async function load() {
       try {
-        const res = await fetch(`${API_BASE}/api/hourly-news?limit=50`);
+        const res = await apiFetch(`/api/hourly-news?limit=50`);
         if (!res.ok) throw new Error("fetch failed");
         const data: HourlyNewsItem[] = await res.json();
         if (mounted) setNews(data.filter(n => !n.hidden));

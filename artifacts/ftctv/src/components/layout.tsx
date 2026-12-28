@@ -9,6 +9,7 @@ import ComingSoon, { shouldShowComingSoon } from "./coming-soon";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useUserAuth } from "@/hooks/use-user-auth";
 import { motion, useReducedMotion } from "framer-motion";
+import { apiFetch } from "@/lib/api-url";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme();
@@ -42,7 +43,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       visitorId = crypto.randomUUID();
       localStorage.setItem("ftctv_guest_visitor_id", visitorId);
     }
-    void fetch("/api/admin/guest/visit", {
+    void apiFetch("/api/admin/guest/visit", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ visitorId, path: window.location.pathname }),
@@ -107,7 +108,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         setIsStaffBypass(false);
         return;
       }
-      fetch("/api/admin/me", { headers: { Authorization: `Bearer ${token}` } })
+      apiFetch("/api/admin/me", { headers: { Authorization: `Bearer ${token}` } })
         .then(response => {
           if (active && !response.ok) localStorage.removeItem("ftctv_admin_session");
           if (active) setIsStaffBypass(response.ok);

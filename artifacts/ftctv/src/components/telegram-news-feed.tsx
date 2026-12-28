@@ -4,6 +4,7 @@ import { Send, ChevronRight, MonitorPlay } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { getImageUrl, getImageCandidates } from "@/lib/image-url";
 import VideoThumbnail from "@/components/video-thumbnail";
+import { apiFetch } from "@/lib/api-url";
 
 interface TelegramPost {
   id: number;
@@ -36,7 +37,6 @@ function FallbackImage({ candidates, alt, className }: { candidates: string[]; a
   );
 }
 
-const API_BASE = import.meta.env.VITE_API_URL || "";
 
 export default function TelegramNewsFeed() {
   const [posts, setPosts] = useState<TelegramPost[]>([]);
@@ -46,7 +46,7 @@ export default function TelegramNewsFeed() {
     let mounted = true;
     async function load() {
       try {
-        const res = await fetch(`${API_BASE}/api/posts?source=telegram&limit=10&page=1`);
+        const res = await apiFetch(`/api/posts?source=telegram&limit=10&page=1`);
         if (!res.ok) throw new Error("fetch failed");
         const data = await res.json();
         if (mounted) setPosts(data.posts || []);

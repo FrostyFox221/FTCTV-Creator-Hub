@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Calendar, MapPin, Ticket, Clock, ExternalLink, AlertCircle } from "lucide-react";
 import MaterialFeedback from "@/components/material-feedback";
 import { SavePageButton } from "@/components/save-page-button";
+import { apiFetch } from "@/lib/api-url";
 
 interface AfishaEventDetail {
   id: number;
@@ -31,7 +32,7 @@ function formatTime(ts: number): string {
 }
 
 async function fetchEvent(id: string): Promise<AfishaEventDetail> {
-  const res = await fetch(`/api/afisha/events/${id}`);
+  const res = await apiFetch(`/api/afisha/events/${id}`);
   if (!res.ok) throw new Error("Не удалось загрузить событие");
   return res.json();
 }

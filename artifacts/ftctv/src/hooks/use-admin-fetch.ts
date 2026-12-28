@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { apiFetch } from "@/lib/api-url";
 
 export function useAdminFetch() {
   const [isLoading, setIsLoading] = useState(false);
@@ -22,7 +23,7 @@ export function useAdminFetch() {
         headers.set("Content-Type", "application/json");
       }
 
-      const res = await fetch(url, { ...options, headers });
+      const res = await apiFetch(url, { ...options, headers });
       const data = await res.json();
       
       if (!res.ok) {

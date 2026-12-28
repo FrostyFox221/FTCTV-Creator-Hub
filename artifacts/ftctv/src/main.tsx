@@ -2,6 +2,11 @@ import { createRoot } from "react-dom/client";
 import { Component, type ReactNode, type ErrorInfo } from "react";
 import App from "./App";
 import "./index.css";
+import { setBaseUrl } from "@workspace/api-client-react";
+import { API_BASE_URL } from "./lib/api-url";
+
+// Initialize the generated API client before React mounts.
+setBaseUrl(API_BASE_URL || null);
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
   constructor(props: { children: ReactNode }) {

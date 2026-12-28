@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
 import { CalendarDays, ChevronLeft, ExternalLink, Film, Users } from "lucide-react";
 import { SavePageButton } from "@/components/save-page-button";
+import { apiFetch } from "@/lib/api-url";
 
 type ProgramDetailsData = {
   id: number;
@@ -20,7 +21,7 @@ type ProgramDetailsData = {
 };
 
 function fetchProgram(id: string): Promise<ProgramDetailsData> {
-  return fetch(`/api/programs/${id}`).then(async response => {
+  return apiFetch(`/api/programs/${id}`).then(async response => {
     if (!response.ok) throw new Error(response.status === 404 ? "Программа не найдена" : "Не удалось загрузить страницу программы");
     return response.json();
   });

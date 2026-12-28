@@ -4,6 +4,7 @@ import { ThumbsDown, ThumbsUp, Trash2, User, Send } from "lucide-react";
 import { useUserAuth } from "@/hooks/use-user-auth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { apiFetch } from "@/lib/api-url";
 
 export type MaterialType = "post" | "article" | "video" | "afisha" | "gallery";
 type ReactionType = "like" | "dislike";
@@ -52,7 +53,7 @@ export default function MaterialFeedback({ materialType, materialId }: { materia
     try {
       const headers: Record<string, string> = {};
       if (session?.token) headers.Authorization = `Bearer ${session.token}`;
-      const response = await fetch(`${baseUrl}/feedback`, { headers });
+      const response = await apiFetch(`${baseUrl}/feedback`, { headers });
       if (!response.ok) throw new Error("Не удалось загрузить реакции и комментарии");
       const data = await response.json();
       setFeedback({
@@ -90,7 +91,7 @@ export default function MaterialFeedback({ materialType, materialId }: { materia
   const toggleReaction = async (type: ReactionType) => {
     if (!isLoggedIn || !session?.token) return;
     try {
-      const response = await fetch(`${baseUrl}/reactions`, {
+      const response = await apiFetch(`${baseUrl}/reactions`, {
         method: "POST",
         headers: { Authorization: `Bearer ${session.token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ type }),
@@ -109,7 +110,7 @@ export default function MaterialFeedback({ materialType, materialId }: { materia
     setSubmitting(true);
     setError("");
     try {
-      const response = await fetch(`${baseUrl}/comments`, {
+      const response = await apiFetch(`${baseUrl}/comments`, {
         method: "POST",
         headers: { Authorization: `Bearer ${session.token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ content: content.trim(), ...(parentId === null ? {} : { parentId }) }),
@@ -129,7 +130,7 @@ export default function MaterialFeedback({ materialType, materialId }: { materia
   const deleteComment = async (commentId: number) => {
     if (!session?.token) return;
     try {
-      const response = await fetch(`${baseUrl}/comments/${commentId}`, {
+      const response = await apiFetch(`${baseUrl}/comments/${commentId}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${session.token}` },
       });

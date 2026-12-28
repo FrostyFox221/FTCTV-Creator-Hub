@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, Calendar, Clock, Tag, ExternalLink, ChevronDown, Ticket, Search, AlertCircle } from "lucide-react";
 import { Link } from "wouter";
+import { apiFetch } from "@/lib/api-url";
 
 /* ─── Types ─── */
 interface City {
@@ -113,7 +114,7 @@ function formatEventTime(ts: number): string {
 async function fetchAfishaEvents(city: string, page: number, pageSize: number): Promise<{ results: KudaGoEvent[]; count: number; notice?: string }> {
   try {
     const url = `${SERVER_API}/events?city=${encodeURIComponent(city)}&page=${page}&page_size=${pageSize}`;
-    const resp = await fetch(url);
+    const resp = await apiFetch(url);
     if (resp.ok) {
       const data = await resp.json();
       return { results: data.results ?? [], count: data.count ?? 0 };

@@ -13,6 +13,7 @@ import { useUpload } from "@workspace/object-storage-web/use-upload";
 import { MAX_UPLOAD_BYTES } from "@workspace/object-storage-web/limits";
 import { getUploadAuthorization } from "@workspace/object-storage-web/auth";
 import RichTextEditor from "@/components/rich-text-editor";
+import { apiFetch } from "@/lib/api-url";
 
 const ADMIN_TOKEN_KEY = "ftctv_admin_session";
 
@@ -33,7 +34,7 @@ export default function Admin() {
     }
     let active = true;
     setCheckingRole(true);
-    fetch("/api/admin/me", { headers: { Authorization: `Bearer ${adminToken}` } })
+    apiFetch("/api/admin/me", { headers: { Authorization: `Bearer ${adminToken}` } })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.message || "Нет доступа к панели управления.");
@@ -62,7 +63,7 @@ export default function Admin() {
     event.preventDefault();
     setAccessError("");
     try {
-      const res = await fetch("/api/admin/login", {
+      const res = await apiFetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
@@ -1294,7 +1295,7 @@ function LiveTab() {
 
   const fetchSources = async () => {
     try {
-      const res = await fetch("/api/livestream/sources");
+      const res = await apiFetch("/api/livestream/sources");
       if (res.ok) setSources(await res.json());
     } catch {}
   };
@@ -2064,7 +2065,7 @@ function GalleryTab() {
   const loadFolders = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/gallery/folders");
+      const res = await apiFetch("/api/gallery/folders");
       const data = await res.json();
       setFolders(data);
     } catch {} finally { setLoading(false); }
@@ -2072,7 +2073,7 @@ function GalleryTab() {
 
   const loadFolder = useCallback(async (id: number) => {
     try {
-      const res = await fetch(`/api/gallery/folders/${id}`);
+      const res = await apiFetch(`/api/gallery/folders/${id}`);
       const data = await res.json();
       setSelectedFolder(data);
       setFolderPhotos(data.photos || []);
@@ -2540,7 +2541,7 @@ function UsersTab() {
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/users", {
+      const res = await apiFetch("/api/admin/users", {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error("Ошибка загрузки");
@@ -2689,7 +2690,7 @@ function VideosTab() {
   const fetchVideos = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/videos");
+      const res = await apiFetch("/api/videos");
       if (res.ok) setVideos(await res.json());
     } catch {} finally { setLoading(false); }
   };
@@ -2698,14 +2699,14 @@ function VideosTab() {
   // === Playlist Functions ===
   const fetchPlaylists = async () => {
     try {
-      const res = await fetch("/api/video-playlists");
+      const res = await apiFetch("/api/video-playlists");
       if (res.ok) setPlaylists(await res.json());
     } catch {}
   };
 
   const fetchPlaylistDetails = async (id: number) => {
     try {
-      const res = await fetch(`/api/video-playlists/${id}`);
+      const res = await apiFetch(`/api/video-playlists/${id}`);
       if (res.ok) {
         const data = await res.json();
         setSelectedPlaylist(data);
@@ -2861,7 +2862,7 @@ function VideosTab() {
     setIsUploading(true);
     try {
       const authorization = getUploadAuthorization();
-      const res = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, {
+      const res = await apiFetch(`/api/upload?name=${encodeURIComponent(file.name)}`, {
         method: "POST",
         headers: {
           "Content-Type": file.type || "application/octet-stream",
@@ -3298,8 +3299,8 @@ function AfishaTab() {
   const loadMeta = async () => {
     try {
       const [c, cat] = await Promise.all([
-        fetch("/api/afisha/cities").then(r => r.json()),
-        fetch("/api/afisha/categories").then(r => r.json()),
+        apiFetch("/api/afisha/cities").then(r => r.json()),
+        apiFetch("/api/afisha/categories").then(r => r.json()),
       ]);
       setCities(c); setCategories(cat);
     } catch {}

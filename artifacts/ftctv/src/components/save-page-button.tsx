@@ -3,6 +3,7 @@ import { Bookmark, BookmarkCheck } from "lucide-react";
 import { useLocation } from "wouter";
 import { useUserAuth } from "@/hooks/use-user-auth";
 import { useToast } from "@/hooks/use-toast";
+import { apiFetch } from "@/lib/api-url";
 
 const ACCOUNT_ONLY_PATHS = ["/profile", "/login", "/register", "/admin"];
 
@@ -26,7 +27,7 @@ export function SavePageButton({ className = "" }: { className?: string }) {
     try {
       const title = document.querySelector("main h1")?.textContent?.trim() || document.title || "Материал FTCTV";
       const url = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      const response = await fetch("/api/account/saved", {
+      const response = await apiFetch("/api/account/saved", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.token}` },
         body: JSON.stringify({ title, url }),
