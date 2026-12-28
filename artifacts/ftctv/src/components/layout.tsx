@@ -1,9 +1,9 @@
 import { Link, useLocation } from "wouter";
 import { useTheme } from "@/hooks/use-theme";
-import { Moon, Sun, Lock, Menu, X, PlayCircle, User, LogOut, Calendar, Image, Video, FileText, Ticket, Snowflake } from "lucide-react";
+import { Moon, Sun, Lock, Menu, X, User, LogOut, Calendar, Image, Video, FileText, Ticket, Snowflake } from "lucide-react";
 import { SiTelegram, SiYoutube, SiVk } from "react-icons/si";
 import logoPath from "/logo.png";
-import { useGetMaintenanceStatus, useGetLivestream } from "@workspace/api-client-react";
+import { useGetMaintenanceStatus } from "@workspace/api-client-react";
 import Maintenance from "./maintenance";
 import ComingSoon, { shouldShowComingSoon } from "./coming-soon";
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -34,7 +34,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   const { data: maintenance } = useGetMaintenanceStatus({ query: { queryKey: ["maintenance"] } });
-  const { data: livestream } = useGetLivestream({ query: { queryKey: ["livestream"] } });
 
   useEffect(() => {
     if (!cookieConsent || session || location.startsWith("/admin")) return;
@@ -312,7 +311,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </Link>
 
-          <nav aria-label="Основные разделы" className="hidden min-w-0 flex-1 items-center justify-center gap-1 xl:flex">
+          <nav aria-label="Основные разделы" className="hidden min-w-0 flex-1 items-center justify-start gap-1 xl:flex">
             {[
               { href: "/", label: "Главная" },
               { href: "/live", label: "Прямой эфир" },
@@ -336,17 +335,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          {/* Live indicator - always visible */}
-          {livestream?.isLive && (
-            <Link href="/live" className="hidden shrink-0 items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider text-red-500 hover:bg-red-500/10 transition-colors md:flex">
-              <div className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-              </div>
-              В эфире
-            </Link>
-          )}
-
           {/* Right side controls */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button onClick={toggleTheme} className="p-2 rounded-full text-foreground/70 hover:bg-secondary hover:text-foreground transition-colors" aria-label="Toggle theme">
@@ -363,22 +351,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {mobileMenuOpen && (
           <nav id="ftctv-mobile-nav" aria-label="Мобильная навигация" className="fixed inset-x-0 top-14 bottom-0 w-full overflow-y-auto overscroll-contain bg-background border-b shadow-lg py-4 px-4 flex flex-col gap-3 z-[60]">
             <Link href="/" onClick={() => setMobileMenuOpen(false)} className={`text-sm font-semibold uppercase tracking-wider p-3 rounded-lg ${location === '/' ? 'bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-secondary'}`}>Главная</Link>
-            <Link href="/live" onClick={() => setMobileMenuOpen(false)} className={`flex items-center justify-between text-sm font-semibold uppercase tracking-wider p-3 rounded-lg ${location === '/live' ? 'bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-secondary'}`}>
-              <span className="flex items-center gap-2">
-                <div className="relative flex h-2 w-2">
-                  {livestream?.isLive ? (
-                    <>
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-                    </>
-                  ) : <span className="relative inline-flex rounded-full h-2 w-2 bg-foreground/30"></span>}
-                </div>
-                Прямой эфир
-              </span>
-              {livestream?.isLive && (
-                <span className="text-[10px] font-bold text-red-500 bg-red-500/10 px-2 py-0.5 rounded">В ЭФИРЕ</span>
-              )}
-            </Link>
+            <Link href="/live" onClick={() => setMobileMenuOpen(false)} className={`text-sm font-semibold uppercase tracking-wider p-3 rounded-lg ${location === '/live' ? 'bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-secondary'}`}>Прямой эфир</Link>
             <Link href="/media/schedule" onClick={() => setMobileMenuOpen(false)} className={`flex items-center gap-2 text-sm font-semibold uppercase tracking-wider p-3 rounded-lg ${location === '/media/schedule' ? 'bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-secondary'}`}>
               <Calendar className="w-4 h-4" /> Программа передач
             </Link>
