@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun, Wind, MapPin, ChevronDown, Search, TrendingUp, ChevronUp, X, CalendarDays, Droplets, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { apiFetch } from "@/lib/api-url";
 
@@ -459,10 +460,17 @@ export default function InfoTicker() {
         </div>
       </div>
 
-      {detailsOpen && (
-        <div className="absolute inset-x-0 top-full z-[80] px-2 sm:px-4">
+      {detailsOpen && createPortal(
+        <div
+          className={detailsMinimized
+            ? "fixed inset-x-0 top-14 z-[120] px-2 sm:px-4"
+            : "fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-black/35 px-2 py-14 sm:px-4"}
+          onClick={(event) => {
+            if (!detailsMinimized && event.target === event.currentTarget) setDetailsOpen(false);
+          }}
+        >
           <div className="container mx-auto">
-            <section aria-label="Подробная сводка" className="overflow-hidden rounded-b-2xl border border-t-0 border-border bg-background/95 shadow-2xl backdrop-blur-xl">
+            <section role="dialog" aria-modal={!detailsMinimized} aria-label="Подробная сводка" className="max-h-[calc(100dvh-7rem)] overflow-hidden rounded-2xl border border-border bg-background/95 shadow-2xl backdrop-blur-xl">
               {detailsMinimized ? (
                 <div className="flex items-center justify-between gap-3 px-4 py-3">
                   <button type="button" onClick={() => setDetailsMinimized(false)} className="flex min-w-0 items-center gap-2 text-sm font-semibold hover:text-primary">
@@ -575,7 +583,8 @@ export default function InfoTicker() {
               )}
             </section>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
